@@ -6,6 +6,7 @@ import android.os.Bundle
 import android.util.Log
 import androidx.activity.compose.setContent
 import androidx.activity.viewModels
+import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import io.github.santimattius.android.application.lifecycle.MyAppLifecycleObserver
 import io.github.santimattius.android.application.lifecycle.callbacks.MyActivityLifecycleCallbacks
@@ -18,7 +19,7 @@ class MainActivity : CompositeActivity() {
 
     private val lifecycleCallbacks = MyActivityLifecycleCallbacks()
     private val myAppLifecycleObserver = MyAppLifecycleObserver()
-    private val viewModel by viewModels<MyViewModel> { viewModelFactory { MyViewModel() } }
+    private val viewModel by viewModels<MyViewModel> { viewModelFactory { initializer { MyViewModel() } } }
 
     init {
         addBehaviour(ActivityTracker())
