@@ -171,7 +171,8 @@ The results go to logcat (tag `MainThreadCost`) and to `main-thread-cost-trace-<
 - Caller class and method names in `ActivityLaunchRequested` are baked at build time, before R8. They keep the pre-obfuscation names (retracing with `mapping.txt` is not needed for them, but they may not match names in later stack traces). `ActivityRef.className` is the runtime class name, so it is obfuscated for classes R8 renames; activities declared in the manifest keep their names.
 - A launch made from a background thread is reported before it is performed (`callDurationNanos` is -1) and the origin of its transition is `INFERRED` from the lifecycle, not `INSTRUMENTED`.
 - `ActivityRef.taskId` is resolved on the background worker, never on the main thread (reading it is a binder call), shortly after the activity is created. It is a snapshot: it is `-1` (unknown) if the activity is already gone by then or the call fails.
-- The code paths for API 24-28 and 24-25 have not been tested on devices or emulators (verified on API 35).
+- The core device suite has been verified on API 24 and API 28 emulators, including first-frame reporting and trampoline transitions (also previously verified on API 35). API 25-27 have not been tested directly. On API 24-25, the first-frame timestamp marks the beginning of drawing, not frame completion; on API 26-28, it uses the first delivered frame-metrics callback, which can miss earlier frames if callbacks are dropped.
+- Foreground continuity is preserved while a linked, newly created activity awaits its first start or a successor. If it never starts, hands off, or is destroyed, background detection remains pending.
 - The end of the first-frame tracing slices lags the real frame by roughly 4-20 ms.
 
 ## Migration

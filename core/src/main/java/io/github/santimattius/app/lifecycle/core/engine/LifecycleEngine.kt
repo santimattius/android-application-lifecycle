@@ -65,7 +65,10 @@ internal class LifecycleEngine(private val processStartNanos: Long) {
                 createdAt = timestampNanos,
                 recreated = creation.recreated,
                 declaredTrampoline = creation.declaredTrampoline,
-            ).also { transitions.onActivityCreated(it, records.values) }
+            ).also {
+                transitions.onActivityCreated(it, records.values)
+                it.link?.parent?.awaitingStartOrSuccessor = false
+            }
         }
 
     private fun onCreated(signal: Signal.ActivityCreated) {
@@ -84,6 +87,7 @@ internal class LifecycleEngine(private val processStartNanos: Long) {
 
     private fun onStarted(signal: Signal.ActivityStarted) = withRecord(signal.instanceId) {
         it.started = true
+        it.awaitingStartOrSuccessor = false
         it.inferable = true
         stateChanged(it, ActivityState.STARTED, signal, signal.callbackDurationNanos)
         if (!foreground) {
@@ -105,13 +109,18 @@ internal class LifecycleEngine(private val processStartNanos: Long) {
         records.remove(signal.instanceId)
         transitions.onDestroyed(it, signal.changingConfigurations)
         stateChanged(it, ActivityState.DESTROYED, signal, signal.callbackDurationNanos)
-        if (it.started && !signal.changingConfigurations) {
+        val wasForegroundCandidate = it.started ||
+            (it.awaitingStartOrSuccessor && it.inferable && it.link != null)
+        if (wasForegroundCandidate && !signal.changingConfigurations) {
             backgroundIfNothingStarted(signal.timestampNanos)
         }
     }
 
     private fun backgroundIfNothingStarted(timestampNanos: Long) {
         if (!foreground || records.values.any { it.started }) return
+        // Below API 29 the previous screen can stop between a trampoline's creation and its
+        // successor's creation. Keep that in-flight navigation until it starts, hands off or dies.
+        if (records.values.any { it.awaitingStartOrSuccessor && it.inferable && it.link != null }) return
         foreground = false
         // A first frame drawn from now on would measure the time away, not the startup.
         coldStartResolved = true
