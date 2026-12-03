@@ -34,9 +34,6 @@ android {
 
 dependencies {
 
-    // Exposed in the public API (LifecycleOwner, DefaultLifecycleObserver, ProcessLifecycleOwner).
-    api(libs.androidx.lifecycle.process)
-
     // Runs the tracker automatically at process start, before Application.onCreate.
     implementation(libs.androidx.startup.runtime)
 

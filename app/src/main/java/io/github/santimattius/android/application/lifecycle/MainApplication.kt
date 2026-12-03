@@ -19,7 +19,6 @@ class MainApplication : Application(), ActivityTrackerConfiguration.Provider {
         super.onCreate()
         DefaultActivityBehaviour.addBehaviour(ActivityBlocker())
         //registerActivityLifecycleCallbacks(MyActivityLifecycleCallbacks())
-        //ProcessLifecycleOwner.get().lifecycle.addObserver(MyAppLifecycleObserver())
         StrictMode.setThreadPolicy(
             StrictMode.ThreadPolicy.Builder()
                 .detectAll()

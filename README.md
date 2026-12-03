@@ -6,34 +6,23 @@ This repository contains examples of the application lifecycle in Android, inclu
 
 - **Detecting Foreground and Background Events**
 - **Using LifecycleOwner and LifecycleObserver** to avoid overriding lifecycle methods
-- **Implementations with ProcessLifecycleOwner and Jetpack Lifecycle**
+- **Activity lifecycle and launch tracking library** (`core` module)
 
 ## Example 1: Detect Foreground and Background in an Application
 
-To identify when the application enters the background or foreground, we can use `ProcessLifecycleOwner`:
+The `core` module reports foreground and background transitions as typed events, so no `ProcessLifecycleOwner` is needed:
 
 ```kotlin
-class AppLifecycleObserver : DefaultLifecycleObserver {
-    override fun onStart(owner: LifecycleOwner) {
-        Log.d("AppLifecycle", "App in foreground")
-    }
-
-    override fun onStop(owner: LifecycleOwner) {
-        Log.d("AppLifecycle", "App in background")
+ActivityTracker.addEventListener { event ->
+    when (event) {
+        is LifecycleEvent.AppForegrounded -> Log.d("AppLifecycle", "App in foreground")
+        is LifecycleEvent.AppBackgrounded -> Log.d("AppLifecycle", "App in background")
+        else -> Unit
     }
 }
 ```
 
-And register it in `Application`:
-
-```kotlin
-class MyApplication : Application() {
-    override fun onCreate() {
-        super.onCreate()
-        ProcessLifecycleOwner.get().lifecycle.addObserver(AppLifecycleObserver())
-    }
-}
-```
+See "Activity lifecycle and launch tracking library" below for setup.
 
 More details in the article: [Foreground and Background Events in Android: How Can You Effectively Identify Them?](https://medium.com/@santimattius/detect-when-our-app-is-sent-to-the-foreground-or-background-on-android-how-can-you-effectively-fb9e539796ea)
 
@@ -184,6 +173,10 @@ The results go to logcat (tag `MainThreadCost`) and to `main-thread-cost-trace-<
 - `ActivityRef.taskId` is resolved on the background worker, never on the main thread (reading it is a binder call), shortly after the activity is created. It is a snapshot: it is `-1` (unknown) if the activity is already gone by then or the call fails.
 - The code paths for API 24-28 and 24-25 have not been tested on devices or emulators (verified on API 35).
 - The end of the first-frame tracing slices lags the real frame by roughly 4-20 ms.
+
+## Migration
+
+The legacy `ApplicationLifecycle` and `ApplicationLifecycleObserver` classes, and the `api` dependency on `androidx.lifecycle:lifecycle-process`, were removed from `core`. Foreground and background are now reported as `LifecycleEvent.AppForegrounded` and `LifecycleEvent.AppBackgrounded` through `ActivityTracker` listeners (`ActivityTrackerConfiguration.Builder.addEventListener` or `ActivityTracker.addEventListener`). Unlike `ProcessLifecycleOwner`, these events are not delayed, and a configuration change emits neither. If your app still uses `ProcessLifecycleOwner`, declare `androidx.lifecycle:lifecycle-process` yourself.
 
 ## Contributions
 
