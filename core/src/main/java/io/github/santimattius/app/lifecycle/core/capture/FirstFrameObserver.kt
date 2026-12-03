@@ -16,7 +16,8 @@ import io.github.santimattius.app.lifecycle.core.tracing.TracePlanner
 /**
  * Reports the first frame an activity draws, as a [Signal.FirstFrame].
  *
- * API 26+: `Window.addOnFrameMetricsAvailableListener` on a background thread. The frame end is
+ * API 26+: `Window.addOnFrameMetricsAvailableListener` on a background thread (below API 29 the first callback counts, see
+ * [FrameMetricsListener]). The frame end is
  * the intended vsync plus the total duration, so it is the moment the frame was finished, and
  * nothing runs on the main thread.
  *
@@ -93,12 +94,21 @@ internal class FirstFrameObserver(
         @Volatile
         private var done = false
 
+        /**
+         * `FIRST_DRAW_FRAME` is never set on API 26-28 (verified on API 28: the first frame of a
+         * window reports 0). The listener is added before the window draws, so below API 29 its
+         * first callback is that first frame.
+         */
+        private fun isFirstFrame(frameMetrics: FrameMetrics): Boolean =
+            Build.VERSION.SDK_INT < Build.VERSION_CODES.Q ||
+                frameMetrics.getMetric(FrameMetrics.FIRST_DRAW_FRAME) == 1L
+
         override fun onFrameMetricsAvailable(
             window: Window,
             frameMetrics: FrameMetrics,
             dropCountSinceLastInvocation: Int,
         ) {
-            if (done || frameMetrics.getMetric(FrameMetrics.FIRST_DRAW_FRAME) != 1L) return
+            if (done || !isFirstFrame(frameMetrics)) return
             done = true
             // The trace section cannot be backdated, so it ends now, as soon as the frame is known.
             trace.onFirstFrame(instanceId)
