@@ -150,6 +150,32 @@ launchTracking {
 
 Only the main variants of an application module are instrumented (not unit-test or androidTest components, and no dynamic features).
 
+### Main thread cost
+
+The main thread only snapshots small immutable values and enqueues them; the engine, the dispatcher and the listeners run on a background worker. `MainThreadCostTest` (androidTest of `:core`) measures this per call, on the main thread, against the real capture, pipeline, engine, trace planner and first frame observer. It is skipped unless `runBenchmarks=true` is passed, so the normal device test run stays fast.
+
+Measured on an API 35 arm64 emulator (Pixel 9 AVD), 3000 lifecycles, tracing off; each figure includes about 40-80 ns of timer overhead:
+
+| Call on the main thread | p50 | p95 | p99 | Allocation |
+|-------------------------|-----|-----|-----|------------|
+| Any single lifecycle callback (19 callbacks) | 0.1-2.9 us | 0.4-37 us | 0.5-190 us | 0-16 objects (up to 0.55 KB) |
+| Whole lifecycle (all 19 callbacks) | 13.8 us | 101 us | 384 us | - |
+| Launch hook, caller is an activity | 1.5 us | 2.8 us | 7.0 us | 12 objects, 248 B |
+| Launch hook, tracker not initialized | 0.08 us | 0.08 us | 0.5 us | 3 objects, 48 B |
+| First frame listener registration (FrameMetrics) | 6.8 us | 53 us | 287 us | - |
+| Enqueue to a parked worker (thread wake included) | 38 us | 48 us | 111 us | - |
+
+The slowest callback is `PostStarted`, which registers the first frame listener once per activity; a recording trace session roughly doubles the small callbacks (names are built only then) and stays below 7 us at p50. Run it with:
+
+```
+./gradlew :core:connectedDebugAndroidTest \
+  -Pandroid.testInstrumentationRunnerArguments.runBenchmarks=true \
+  -Pandroid.testInstrumentationRunnerArguments.class=io.github.santimattius.app.lifecycle.core.MainThreadCostTest
+adb logcat -d -s MainThreadCost
+```
+
+The results go to logcat (tag `MainThreadCost`) and to `main-thread-cost-trace-<on|off>.txt` in the external files directory of the test app (Gradle uninstalls the app afterwards; use `adb shell am instrument -w -e runBenchmarks true ...` to keep the file). To measure with tracing on, start a trace session for the test package before the run and stop it after, for example `adb shell atrace --async_start -a io.github.santimattius.app.lifecycle.core.test view` ... `adb shell atrace --async_stop -o /dev/null`, and add `-Pandroid.testInstrumentationRunnerArguments.expectTrace=on` so the run fails if the session was not active.
+
 ### Limitations
 
 - Launch detection is best effort. Calls that the plugin does not rewrite are not seen: method references to `startActivity`, reflection, `PendingIntent.send` and launches from outside the app. Fragment and legacy overloads are not hooked.
