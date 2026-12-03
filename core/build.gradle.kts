@@ -37,6 +37,10 @@ dependencies {
     // Exposed in the public API (LifecycleOwner, DefaultLifecycleObserver, ProcessLifecycleOwner).
     api(libs.androidx.lifecycle.process)
 
+    // Only the lightweight API: classic system trace sections (androidx.tracing.Trace). It never
+    // installs a tracing backend, so apps do not need tracing-wire.
+    implementation(libs.androidx.tracing)
+
     testImplementation(libs.junit)
     androidTestImplementation(libs.androidx.test.ext.junit)
     androidTestImplementation(libs.androidx.test.runner)
