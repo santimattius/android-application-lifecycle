@@ -41,7 +41,13 @@ dependencies {
     // installs a tracing backend, so apps do not need tracing-wire.
     implementation(libs.androidx.tracing)
 
+    // Fragment is only touched by FragmentLaunchHooks, which the rewriter references only from apps
+    // that have fragments, so apps without it never load it.
+    compileOnly(libs.androidx.fragment)
+
     testImplementation(libs.junit)
+    // Only so the contract test can reflect over FragmentLaunchHooks.
+    testImplementation(libs.androidx.fragment)
     androidTestImplementation(libs.androidx.test.ext.junit)
     androidTestImplementation(libs.androidx.test.runner)
 }
