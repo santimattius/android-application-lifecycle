@@ -9,7 +9,6 @@ import androidx.activity.viewModels
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import kotlin.concurrent.thread
-import io.github.santimattius.android.application.lifecycle.MyAppLifecycleObserver
 import io.github.santimattius.android.application.lifecycle.callbacks.MyActivityLifecycleCallbacks
 import io.github.santimattius.android.application.lifecycle.composite.CompositeActivity
 import io.github.santimattius.android.application.lifecycle.recommendations.MyViewModel
@@ -20,7 +19,6 @@ import io.github.santimattius.android.application.lifecycle.ui.theme.Androidappl
 class MainActivity : CompositeActivity() {
 
     private val lifecycleCallbacks = MyActivityLifecycleCallbacks()
-    private val myAppLifecycleObserver = MyAppLifecycleObserver()
     private val viewModel by viewModels<MyViewModel> { viewModelFactory { initializer { MyViewModel() } } }
 
     init {
@@ -32,7 +30,6 @@ class MainActivity : CompositeActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        lifecycle.addObserver(myAppLifecycleObserver)
         viewModel.state.observe(this){ state ->
             Log.d(this::class.simpleName, "onCreate: $state")
         }
