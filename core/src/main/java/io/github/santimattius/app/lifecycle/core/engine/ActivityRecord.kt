@@ -15,6 +15,9 @@ internal class ActivityRecord(
 
     var created = false
     var started = false
+
+    /** Creation is still handing off to either this activity's start or a successor's creation. */
+    var awaitingStartOrSuccessor = true
     var resumed = false
     var drewFirstFrame = false
 

@@ -16,7 +16,8 @@ import io.github.santimattius.app.lifecycle.core.tracing.TracePlanner
 /**
  * Reports the first frame an activity draws, as a [Signal.FirstFrame].
  *
- * API 26+: `Window.addOnFrameMetricsAvailableListener` on a background thread. The frame end is
+ * API 26+: `Window.addOnFrameMetricsAvailableListener` on a background thread (below API 29 the first callback counts, see
+ * [FrameMetricsListener]). The frame end is
  * the intended vsync plus the total duration, so it is the moment the frame was finished, and
  * nothing runs on the main thread.
  *
@@ -53,12 +54,33 @@ internal class FirstFrameObserver(
                 val listener = FrameMetricsListener(instanceId, submit, trace, mainHandler)
                 activity.window.addOnFrameMetricsAvailableListener(listener, handler)
             } else {
-                val decor = activity.window.decorView
-                decor.viewTreeObserver.addOnDrawListener(DrawListener(decor, instanceId, clock, submit, trace))
+                observeWithDrawListener(activity.window.decorView, instanceId)
             }
         } catch (_: Exception) {
             // Observing is best effort: the activity still works without its first frame.
         }
+    }
+
+    /**
+     * Before the decor view is attached its `ViewTreeObserver` is a standalone one. A draw listener
+     * added to it at that point was never called on API 24 (verified on a device: no first frame
+     * was reported), so the listener is added once the view is attached, to the observer that
+     * dispatches the draws.
+     */
+    private fun observeWithDrawListener(decor: android.view.View, instanceId: Long) {
+        val listener = DrawListener(decor, instanceId, clock, submit, trace)
+        if (decor.isAttachedToWindow) {
+            decor.viewTreeObserver.addOnDrawListener(listener)
+            return
+        }
+        decor.addOnAttachStateChangeListener(object : android.view.View.OnAttachStateChangeListener {
+            override fun onViewAttachedToWindow(view: android.view.View) {
+                view.removeOnAttachStateChangeListener(this)
+                view.viewTreeObserver.addOnDrawListener(listener)
+            }
+
+            override fun onViewDetachedFromWindow(view: android.view.View) = Unit
+        })
     }
 
     @RequiresApi(Build.VERSION_CODES.O)
@@ -72,12 +94,21 @@ internal class FirstFrameObserver(
         @Volatile
         private var done = false
 
+        /**
+         * `FIRST_DRAW_FRAME` is never set on API 26-28 (verified on API 28: the first frame of a
+         * window reports 0). The listener is added before the window draws, so below API 29 its
+         * first callback is that first frame.
+         */
+        private fun isFirstFrame(frameMetrics: FrameMetrics): Boolean =
+            Build.VERSION.SDK_INT < Build.VERSION_CODES.Q ||
+                frameMetrics.getMetric(FrameMetrics.FIRST_DRAW_FRAME) == 1L
+
         override fun onFrameMetricsAvailable(
             window: Window,
             frameMetrics: FrameMetrics,
             dropCountSinceLastInvocation: Int,
         ) {
-            if (done || frameMetrics.getMetric(FrameMetrics.FIRST_DRAW_FRAME) != 1L) return
+            if (done || !isFirstFrame(frameMetrics)) return
             done = true
             // The trace section cannot be backdated, so it ends now, as soon as the frame is known.
             trace.onFirstFrame(instanceId)

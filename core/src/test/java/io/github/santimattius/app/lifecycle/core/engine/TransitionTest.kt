@@ -1,6 +1,8 @@
 package io.github.santimattius.app.lifecycle.core.engine
 
 import io.github.santimattius.app.lifecycle.core.ActivityRef
+import io.github.santimattius.app.lifecycle.core.LifecycleEvent.AppBackgrounded
+import io.github.santimattius.app.lifecycle.core.LifecycleEvent.AppForegrounded
 import io.github.santimattius.app.lifecycle.core.LifecycleEvent.AppStarted
 import io.github.santimattius.app.lifecycle.core.LifecycleEvent.TransitionCompleted
 import io.github.santimattius.app.lifecycle.core.OriginSource
@@ -129,6 +131,91 @@ class TransitionTest {
                 listOf(completed(133, 1, 3, 33, INFERRED, listOf(hop))),
                 transitions(),
             )
+        }
+
+    @Test
+    fun `a created trampoline preserves navigation when its origin stops before the destination starts`() =
+        with(scenario) {
+            openHome()
+            pause(100, 1)
+            create(110, 2)
+            stop(120, 1)
+            show(130, 3)
+
+            assertEquals(
+                listOf(completed(133, 1, 3, 33, INFERRED, listOf(TrampolineHop(ref(2), 20, DETECTED)))),
+                transitions(),
+            )
+            assertTrue(all<AppBackgrounded>().isEmpty())
+            assertEquals(1, all<AppForegrounded>().size)
+
+            // The old trampoline must not keep the app foreground once its successor stops.
+            pause(150, 3)
+            stop(151, 3)
+            assertEquals(
+                listOf(AppBackgrounded(151)),
+                all<AppBackgrounded>(),
+            )
+            destroy(160, 2)
+            assertEquals(1, all<AppBackgrounded>().size)
+        }
+
+    @Test
+    fun `destroying an unstarted navigation candidate without a successor backgrounds once`() =
+        with(scenario) {
+            openHome()
+            pause(100, 1)
+            create(110, 2)
+            stop(120, 1)
+            assertTrue(all<AppBackgrounded>().isEmpty())
+
+            destroy(130, 2)
+            destroy(140, 1)
+            assertEquals(
+                listOf(AppBackgrounded(130)),
+                all<AppBackgrounded>(),
+            )
+            assertTrue(transitions().isEmpty())
+        }
+
+    @Test
+    fun `a started destination stopping before its frame still backgrounds`() =
+        with(scenario) {
+            openHome()
+            pause(100, 1)
+            create(110, 2)
+            start(111, 2)
+            stop(120, 1)
+            stop(130, 2)
+            frame(140, 2)
+
+            assertEquals(
+                listOf(AppBackgrounded(130)),
+                all<AppBackgrounded>(),
+            )
+            assertTrue(transitions().isEmpty())
+        }
+
+    @Test
+    fun `late trampoline destruction during destination rotation does not background`() =
+        with(scenario) {
+            openHome()
+            pause(100, 1)
+            create(110, 2)
+            show(130, 3)
+            stop(140, 1)
+            pause(150, 3)
+            stop(151, 3, changing = true)
+            destroy(152, 3, changing = true)
+            destroy(153, 2)
+            create(154, 4, name = "Screen3", recreated = true)
+            start(155, 4)
+            resume(156, 4)
+            frame(157, 4)
+
+            assertTrue(all<AppBackgrounded>().isEmpty())
+            assertEquals(1, all<AppForegrounded>().size)
+            assertEquals(1, transitions().size)
         }
 
     @Test
