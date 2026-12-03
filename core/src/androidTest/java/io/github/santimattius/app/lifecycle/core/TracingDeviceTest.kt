@@ -18,6 +18,7 @@ import io.github.santimattius.app.lifecycle.core.tracing.TracePlanner
 import org.junit.After
 import org.junit.Assert.assertTrue
 import org.junit.Assume.assumeFalse
+import org.junit.Assume.assumeTrue
 import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -106,6 +107,8 @@ class TracingDeviceTest {
      */
     @Test
     fun disabledTracingAllocatesNothing() {
+        // Below API 29 androidx.tracing checks the flag through reflection, which allocates.
+        assumeTrue("Trace.isEnabled is allocation-free only on API 29+", android.os.Build.VERSION.SDK_INT >= 29)
         assumeFalse("a trace session is recording", AndroidTraceSink.isEnabled)
         val planner = TracePlanner(AndroidTraceSink, System::nanoTime)
         val callbacks = TraceCallback.values()
