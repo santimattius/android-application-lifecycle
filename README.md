@@ -181,7 +181,7 @@ The results go to logcat (tag `MainThreadCost`) and to `main-thread-cost-trace-<
 - Launch detection is best effort. Calls that the plugin does not rewrite are not seen: method references to `startActivity`, reflection, `PendingIntent.send` and launches from outside the app. Fragment and legacy overloads are not hooked.
 - Caller class and method names in `ActivityLaunchRequested` are baked at build time, before R8. They keep the pre-obfuscation names (retracing with `mapping.txt` is not needed for them, but they may not match names in later stack traces). `ActivityRef.className` is the runtime class name, so it is obfuscated for classes R8 renames; activities declared in the manifest keep their names.
 - A launch made from a background thread is reported before it is performed (`callDurationNanos` is -1) and the origin of its transition is `INFERRED` from the lifecycle, not `INSTRUMENTED`.
-- `ActivityRef.taskId` is currently never populated: it is always `-1` (unknown).
+- `ActivityRef.taskId` is resolved on the background worker, never on the main thread (reading it is a binder call), shortly after the activity is created. It is a snapshot: it is `-1` (unknown) if the activity is already gone by then or the call fails.
 - The code paths for API 24-28 and 24-25 have not been tested on devices or emulators (verified on API 35).
 - The end of the first-frame tracing slices lags the real frame by roughly 4-20 ms.
 
