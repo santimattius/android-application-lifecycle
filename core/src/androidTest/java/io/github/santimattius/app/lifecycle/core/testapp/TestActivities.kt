@@ -1,0 +1,50 @@
+package io.github.santimattius.app.lifecycle.core.testapp
+
+import android.content.Intent
+import android.os.Bundle
+import android.widget.TextView
+import androidx.activity.ComponentActivity
+import java.util.concurrent.CopyOnWriteArrayList
+
+/** Draws something so the window produces a first frame, and can be finished from the tests. */
+open class TestActivity : ComponentActivity() {
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        live.add(this)
+        setContentView(TextView(this).apply { text = javaClass.simpleName })
+    }
+
+    override fun onDestroy() {
+        live.remove(this)
+        super.onDestroy()
+    }
+
+    companion object {
+        /** Only the main thread adds or removes; tests read it from the instrumentation thread. */
+        private val live = CopyOnWriteArrayList<TestActivity>()
+
+        /** The most recently created live instance. */
+        fun current(): TestActivity? = live.lastOrNull()
+
+        fun finishAll() {
+            live.forEach { it.runOnUiThread(it::finish) }
+        }
+    }
+}
+
+class ActivityA : TestActivity()
+
+class ActivityB : TestActivity()
+
+class SingleTopActivity : TestActivity()
+
+/** Starts [ActivityB] and finishes without ever drawing. */
+class TrampolineActivity : ComponentActivity() {
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        startActivity(Intent(this, ActivityB::class.java))
+        finish()
+    }
+}
