@@ -24,7 +24,13 @@
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
         </activity>
-        <activity android:name="io.github.santimattius.android.application.lifecycle.activities.NextActivity" />
+        <activity
+            android:name=".activities.NextActivity"
+            android:launchMode="singleTop" />
+        <activity
+            android:name=".activities.TrampolineActivity"
+            android:exported="false"
+            android:theme="@android:style/Theme.NoDisplay" />
     </application>
 
 </manifest>
