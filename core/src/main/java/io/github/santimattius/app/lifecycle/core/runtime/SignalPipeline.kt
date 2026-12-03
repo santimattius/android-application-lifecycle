@@ -1,5 +1,6 @@
 package io.github.santimattius.app.lifecycle.core.runtime
 
+import io.github.santimattius.app.lifecycle.core.ActivityRef
 import io.github.santimattius.app.lifecycle.core.EventDispatcher
 import io.github.santimattius.app.lifecycle.core.engine.LifecycleEngine
 import io.github.santimattius.app.lifecycle.core.engine.Signal
@@ -16,6 +17,10 @@ internal class SignalPipeline(
     private val worker: Executor,
     private val onError: (Throwable) -> Unit,
 ) {
+
+    // Worker thread only. Task id resolved per live instance, so the pre created and the created
+    // signals of one instance agree on it without a second binder call.
+    private val resolvedTaskIds = HashMap<Long, Int>()
 
     /** Processes [signal] on the worker. */
     fun submit(signal: Signal) {
@@ -34,10 +39,35 @@ internal class SignalPipeline(
     private fun run(producer: () -> Signal?) {
         try {
             val signal = producer() ?: return
-            engine.process(signal).forEach(dispatcher::dispatch)
+            engine.process(withTaskId(signal)).forEach(dispatcher::dispatch)
         } catch (error: Exception) {
             // A defect in the tracker must never take the host application down.
             onError(error)
         }
+    }
+
+    /**
+     * Fills the task id of a creation signal on the worker, where the binder call is allowed. The
+     * id is a snapshot taken shortly after creation. Any failure leaves it unknown.
+     */
+    private fun withTaskId(signal: Signal): Signal = when (signal) {
+        is Signal.ActivityPreCreated -> signal.copy(creation = resolve(signal.creation))
+        is Signal.ActivityCreated -> signal.copy(creation = resolve(signal.creation))
+        is Signal.ActivityDestroyed -> signal.also { resolvedTaskIds.remove(it.instanceId) }
+        else -> signal
+    }
+
+    private fun resolve(creation: Signal.Creation): Signal.Creation {
+        val source = creation.taskIdSource ?: return creation
+        if (creation.activity.taskId != ActivityRef.UNKNOWN_TASK_ID) return creation
+        val instanceId = creation.activity.instanceId
+        val taskId = resolvedTaskIds.getOrPut(instanceId) {
+            try {
+                source.resolve().takeIf { it > 0 } ?: ActivityRef.UNKNOWN_TASK_ID
+            } catch (_: Throwable) {
+                ActivityRef.UNKNOWN_TASK_ID
+            }
+        }
+        return creation.copy(activity = creation.activity.copy(taskId = taskId))
     }
 }

@@ -7,8 +7,10 @@ import android.os.Bundle
 import androidx.annotation.RequiresApi
 import io.github.santimattius.app.lifecycle.core.ActivityRef
 import io.github.santimattius.app.lifecycle.core.engine.Signal
+import io.github.santimattius.app.lifecycle.core.engine.TaskIdSource
 import io.github.santimattius.app.lifecycle.core.tracing.TraceCallback
 import io.github.santimattius.app.lifecycle.core.tracing.TracePlanner
+import java.lang.ref.WeakReference
 import java.util.WeakHashMap
 
 /**
@@ -252,5 +254,21 @@ internal class ActivityLifecycleCapture(
         } catch (_: Exception) {
             false
         },
+        taskIdSource = WeakTaskIdSource(activity),
     )
+
+    /**
+     * Reads `Activity.taskId`, an IPC to the activity manager, so it is only called on the worker
+     * thread. The id is a snapshot taken shortly after creation. It holds the activity weakly and
+     * yields [ActivityRef.UNKNOWN_TASK_ID] when the activity is gone or the call fails.
+     */
+    private class WeakTaskIdSource(activity: Activity) : TaskIdSource {
+        private val reference = WeakReference(activity)
+
+        override fun resolve(): Int = try {
+            reference.get()?.taskId ?: ActivityRef.UNKNOWN_TASK_ID
+        } catch (_: Throwable) {
+            ActivityRef.UNKNOWN_TASK_ID
+        }
+    }
 }

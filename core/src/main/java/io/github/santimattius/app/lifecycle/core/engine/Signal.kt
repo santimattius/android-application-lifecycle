@@ -18,6 +18,11 @@ internal sealed interface Signal {
         /** The instance restores saved state, so it is not a new screen. */
         val recreated: Boolean = false,
         val declaredTrampoline: Boolean = false,
+        /**
+         * Finds out the task id off the main thread when [activity] does not carry it yet. Never
+         * called by the engine: the pipeline resolves it on the worker before processing.
+         */
+        val taskIdSource: TaskIdSource? = null,
     )
 
     /** Creation is about to start. Optional, only available on recent platform versions. */
