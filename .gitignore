@@ -9,3 +9,5 @@
 local.properties
 .atl/
 .idea/
+/gradle-plugin/build
+/gradle-plugin/.gradle
