@@ -53,12 +53,33 @@ internal class FirstFrameObserver(
                 val listener = FrameMetricsListener(instanceId, submit, trace, mainHandler)
                 activity.window.addOnFrameMetricsAvailableListener(listener, handler)
             } else {
-                val decor = activity.window.decorView
-                decor.viewTreeObserver.addOnDrawListener(DrawListener(decor, instanceId, clock, submit, trace))
+                observeWithDrawListener(activity.window.decorView, instanceId)
             }
         } catch (_: Exception) {
             // Observing is best effort: the activity still works without its first frame.
         }
+    }
+
+    /**
+     * Before the decor view is attached its `ViewTreeObserver` is a standalone one. A draw listener
+     * added to it at that point was never called on API 24 (verified on a device: no first frame
+     * was reported), so the listener is added once the view is attached, to the observer that
+     * dispatches the draws.
+     */
+    private fun observeWithDrawListener(decor: android.view.View, instanceId: Long) {
+        val listener = DrawListener(decor, instanceId, clock, submit, trace)
+        if (decor.isAttachedToWindow) {
+            decor.viewTreeObserver.addOnDrawListener(listener)
+            return
+        }
+        decor.addOnAttachStateChangeListener(object : android.view.View.OnAttachStateChangeListener {
+            override fun onViewAttachedToWindow(view: android.view.View) {
+                view.removeOnAttachStateChangeListener(this)
+                view.viewTreeObserver.addOnDrawListener(listener)
+            }
+
+            override fun onViewDetachedFromWindow(view: android.view.View) = Unit
+        })
     }
 
     @RequiresApi(Build.VERSION_CODES.O)
