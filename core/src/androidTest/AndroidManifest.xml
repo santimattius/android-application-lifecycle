@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+
+    <application android:name="io.github.santimattius.app.lifecycle.core.testapp.TestApplication">
+        <activity android:name="io.github.santimattius.app.lifecycle.core.testapp.ActivityA" android:exported="true" />
+        <activity android:name="io.github.santimattius.app.lifecycle.core.testapp.ActivityB" android:exported="true" />
+        <activity android:name="io.github.santimattius.app.lifecycle.core.testapp.TrampolineActivity" android:exported="true" />
+        <activity
+            android:name="io.github.santimattius.app.lifecycle.core.testapp.SingleTopActivity"
+            android:exported="true"
+            android:launchMode="singleTop" />
+        <receiver
+            android:name="io.github.santimattius.app.lifecycle.core.testapp.BackgroundReceiver"
+            android:exported="true" />
+    </application>
+
+</manifest>
