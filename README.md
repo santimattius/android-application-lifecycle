@@ -1,16 +1,71 @@
-# Android Application Lifecycle
+# Activity Tracker
 
-This repository contains examples of the application lifecycle in Android, including how to identify foreground and background events, as well as strategies to avoid overriding lifecycle methods in `Activity` and `Fragment`.
+[![JitPack](https://jitpack.io/v/santimattius/android-application-lifecycle.svg)](https://jitpack.io/#santimattius/android-application-lifecycle)
+[![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](#license)
 
-## Contents
+Activity Tracker observes an Android application and its activities and reports typed events to your listeners: cold start, foreground and background, activity states, first frames, received intents, launch requests and finished navigations. It needs no changes in your activities and keeps all work off the main thread.
 
-- **Detecting Foreground and Background Events**
-- **Using LifecycleOwner and LifecycleObserver** to avoid overriding lifecycle methods
-- **Activity lifecycle and launch tracking library** (`core` module)
+> **Status: alpha.** The API and the plugin DSL may change between alpha tags.
 
-## Example 1: Detect Foreground and Background in an Application
+## Features
 
-The `core` module reports foreground and background transitions as typed events, so no `ProcessLifecycleOwner` is needed:
+- **App state**: `AppStarted`, `AppForegrounded` and `AppBackgrounded`, without `ProcessLifecycleOwner` and without delays.
+- **Activity lifecycle**: `ActivityStateChanged` with the callback duration, `FirstFrameDrawn`, and `IntentReceived` (on creation or `onNewIntent`).
+- **Navigation**: `ActivityLaunchRequested` and `TransitionCompleted`, with origin, destination, trampolines and total duration.
+- **Gradle plugin**: rewrites `startActivity`-style calls at build time so launches can be observed.
+- **Tracing**: system trace sections for Perfetto and Macrobenchmark.
+- **Low main-thread cost**: the main thread only snapshots small immutable values; see [Main thread cost](#main-thread-cost).
+
+## Installation
+
+Artifacts are published through [JitPack](https://jitpack.io) from alpha tags (for example `v0.1.0-alpha01`). Replace `<tag>` with the tag you want.
+
+**1. Repositories and plugin resolution** in `settings.gradle.kts`. JitPack does not publish Gradle plugin markers, so the plugin id is mapped to its artifact:
+
+```kotlin
+pluginManagement {
+    repositories {
+        google()
+        mavenCentral()
+        gradlePluginPortal()
+        maven("https://jitpack.io")
+    }
+    resolutionStrategy {
+        eachPlugin {
+            if (requested.id.id == "io.github.santimattius.activity-tracker") {
+                useModule("com.github.santimattius.android-application-lifecycle:activity-tracker-gradle-plugin:${requested.version}")
+            }
+        }
+    }
+}
+
+dependencyResolutionManagement {
+    repositories {
+        google()
+        mavenCentral()
+        maven("https://jitpack.io")
+    }
+}
+```
+
+**2. Runtime library and plugin** in your application module:
+
+```kotlin
+plugins {
+    id("com.android.application")
+    id("io.github.santimattius.activity-tracker") version "<tag>"
+}
+
+dependencies {
+    implementation("com.github.santimattius.android-application-lifecycle:core:<tag>")
+}
+```
+
+Without the plugin, launch origins are always `INFERRED` and no `ActivityLaunchRequested` is emitted. The build fails with a clear message when the runtime library is not on the app's classpath. Apply the plugin to the application module only.
+
+## Quick start
+
+Listen to events from anywhere:
 
 ```kotlin
 ActivityTracker.addEventListener { event ->
@@ -22,62 +77,7 @@ ActivityTracker.addEventListener { event ->
 }
 ```
 
-See "Activity lifecycle and launch tracking library" below for setup.
-
-More details in the article: [Foreground and Background Events in Android: How Can You Effectively Identify Them?](https://medium.com/@santimattius/detect-when-our-app-is-sent-to-the-foreground-or-background-on-android-how-can-you-effectively-fb9e539796ea)
-
----
-
-## Example 2: Avoid Overriding Lifecycle Methods in Activity/Fragment
-Instead of overriding methods like `onResume()` or `onPause()`, we can use a `LifecycleObserver` within the `ViewModel`:
-
-```kotlin
-class MyViewModel : ViewModel(), DefaultLifecycleObserver {
-    override fun onResume(owner: LifecycleOwner) {
-        Log.d("MyViewModel", "Screen in foreground")
-    }
-
-    override fun onPause(owner: LifecycleOwner) {
-        Log.d("MyViewModel", "Screen in background")
-    }
-}
-```
-
-And register it in `Fragment`:
-
-```kotlin
-class MyFragment : Fragment() {
-    private val viewModel: MyViewModel by viewModels()
-    
-    override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
-        super.onViewCreated(view, savedInstanceState)
-        lifecycle.addObserver(viewModel)
-    }
-}
-```
-
-More details in the article: [Stop Override Activity/Fragment Lifecycle Methods in Android]()
-
-## Activity lifecycle and launch tracking library
-
-The `core` module observes the application and its activities and reports typed events to your listeners. It needs no changes in your activities.
-
-It observes: cold start (`AppStarted`), foreground/background (`AppForegrounded`, `AppBackgrounded`), activity states (`ActivityStateChanged`, with the callback duration), first frames (`FirstFrameDrawn`), received intents (`IntentReceived`, on creation or `onNewIntent`), launch requests (`ActivityLaunchRequested`) and finished navigations (`TransitionCompleted`, with origin, destination, trampolines and total duration).
-
-### Setup
-
-1. Add the dependency: `implementation(project(":core"))`.
-2. Apply the Gradle plugin, which rewrites `startActivity`-style calls at build time so launches can be observed (without it, origins are always `INFERRED` and no `ActivityLaunchRequested` is emitted):
-
-```kotlin
-plugins {
-    id("io.github.santimattius.app.lifecycle.launch-tracking")
-}
-```
-
-The plugin is resolved here through `pluginManagement { includeBuild("gradle-plugin") }` in `settings.gradle.kts`. The build fails with a clear message when the runtime library is not on the app's classpath.
-
-3. Optionally configure the tracker by implementing `ActivityTrackerConfiguration.Provider` in your `Application`:
+Or configure the tracker by implementing `ActivityTrackerConfiguration.Provider` in your `Application`:
 
 ```kotlin
 class MainApplication : Application(), ActivityTrackerConfiguration.Provider {
@@ -90,6 +90,8 @@ class MainApplication : Application(), ActivityTrackerConfiguration.Provider {
 ```
 
 Listeners run on a background executor (`setEventExecutor` to change it), never on the main thread. More listeners can be added later with `ActivityTracker.addEventListener(listener)`, which returns an `AutoCloseable`.
+
+## Configuration
 
 ### Initialization
 
@@ -113,6 +115,21 @@ override fun onCreate() {
 }
 ```
 
+### Plugin DSL
+
+```kotlin
+activityTracker {
+    enabled = true                       // master switch, default true
+    includeReleaseVariants = false       // default: only debuggable variants are instrumented
+    instrumentDependencies = true        // default: dependency classes too, false = this project only
+    excludes += "com.example.generated"  // package prefixes never rewritten (compose, kotlin, kotlinx, org.jetbrains by default)
+}
+```
+
+Only the main variants of an application module are instrumented (not unit-test or androidTest components, and no dynamic features).
+
+## Observability
+
 ### Tracing
 
 When tracing is enabled, the tracker writes system trace sections (visible in Perfetto, measurable with Macrobenchmark `TraceSectionMetric`; they cost a flag read when no trace is recording):
@@ -125,19 +142,6 @@ When tracing is enabled, the tracker writes system trace sections (visible in Pe
 | `ActivityTracker.transition.cancelled` | marker, a transition that never reached a first frame |
 | `ActivityTracker.appStart.abandoned` | marker, the app start was abandoned |
 | `ActivityTracker.foreground` | counter, 1 while some activity is started |
-
-### Plugin DSL
-
-```kotlin
-launchTracking {
-    enabled.set(true)                    // master switch, default true
-    includeReleaseVariants.set(false)    // default: only debuggable variants are instrumented
-    instrumentDependencies.set(true)     // default: dependency classes too, false = this project only
-    excludes.add("com.example.generated") // package prefixes never rewritten (compose, kotlin, kotlinx, org.jetbrains by default)
-}
-```
-
-Only the main variants of an application module are instrumented (not unit-test or androidTest components, and no dynamic features).
 
 ### Main thread cost
 
@@ -165,7 +169,7 @@ adb logcat -d -s MainThreadCost
 
 The results go to logcat (tag `MainThreadCost`) and to `main-thread-cost-trace-<on|off>.txt` in the external files directory of the test app (Gradle uninstalls the app afterwards; use `adb shell am instrument -w -e runBenchmarks true ...` to keep the file). To measure with tracing on, start a trace session for the test package before the run and stop it after, for example `adb shell atrace --async_start -a io.github.santimattius.app.lifecycle.core.test view` ... `adb shell atrace --async_stop -o /dev/null`, and add `-Pandroid.testInstrumentationRunnerArguments.expectTrace=on` so the run fails if the session was not active.
 
-### Limitations
+## Limitations
 
 - Launch detection is best effort. Calls that the plugin does not rewrite are not seen: method references to `startActivity`, reflection, `PendingIntent.send` and launches from outside the app. Fragment and legacy overloads are not hooked.
 - Caller class and method names in `ActivityLaunchRequested` are baked at build time, before R8. They keep the pre-obfuscation names (retracing with `mapping.txt` is not needed for them, but they may not match names in later stack traces). `ActivityRef.className` is the runtime class name, so it is obfuscated for classes R8 renames; activities declared in the manifest keep their names.
@@ -179,11 +183,24 @@ The results go to logcat (tag `MainThreadCost`) and to `main-thread-cost-trace-<
 
 The legacy `ApplicationLifecycle` and `ApplicationLifecycleObserver` classes, and the `api` dependency on `androidx.lifecycle:lifecycle-process`, were removed from `core`. Foreground and background are now reported as `LifecycleEvent.AppForegrounded` and `LifecycleEvent.AppBackgrounded` through `ActivityTracker` listeners (`ActivityTrackerConfiguration.Builder.addEventListener` or `ActivityTracker.addEventListener`). Unlike `ProcessLifecycleOwner`, these events are not delayed, and a configuration change emits neither. If your app still uses `ProcessLifecycleOwner`, declare `androidx.lifecycle:lifecycle-process` yourself.
 
-## Contributions
+## Repository layout
 
-If you have improvements or new examples, they are welcome! Open an issue or a pull request with your contribution.
+| Module | Purpose |
+|--------|---------|
+| `core` | Runtime library (`core` artifact) |
+| `gradle-plugin` | Gradle plugin, an included build (`activity-tracker-gradle-plugin` artifact) |
+| `app` | Demo application, with lifecycle recommendations and examples |
+
+Run the plugin tests with `./gradlew -p gradle-plugin test functionalTest` and the library unit tests with `./gradlew :core:testDebugUnitTest`.
+
+## Related articles
+
+- [Foreground and Background Events in Android: How Can You Effectively Identify Them?](https://medium.com/@santimattius/detect-when-our-app-is-sent-to-the-foreground-or-background-on-android-how-can-you-effectively-fb9e539796ea)
+
+## Contributing
+
+Improvements are welcome. Open an issue or a pull request describing the change; use Conventional Commits and include tests and docs with the behavior.
 
 ## License
 
 This repository is licensed under the MIT License.
-
