@@ -1,7 +1,7 @@
 plugins {
     alias(libs.plugins.androidApplication)
     alias(libs.plugins.composeCompiler)
-    id("io.github.santimattius.app.lifecycle.launch-tracking")
+    id("io.github.santimattius.activity-tracker")
 }
 
 android {

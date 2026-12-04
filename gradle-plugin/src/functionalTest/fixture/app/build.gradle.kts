@@ -1,6 +1,6 @@
 plugins {
     id("com.android.application")
-    id("io.github.santimattius.app.lifecycle.launch-tracking")
+    id("io.github.santimattius.activity-tracker")
 }
 
 android {
@@ -25,9 +25,9 @@ android {
 
 fun flag(name: String) = providers.gradleProperty(name).map(String::toBoolean).orElse(false)
 
-launchTracking {
-    includeReleaseVariants.set(flag("fx.includeRelease"))
-    providers.gradleProperty("fx.instrumentDependencies").orNull?.let { instrumentDependencies.set(it.toBoolean()) }
+activityTracker {
+    includeReleaseVariants = flag("fx.includeRelease")
+    providers.gradleProperty("fx.instrumentDependencies").orNull?.let { instrumentDependencies = it.toBoolean() }
     providers.gradleProperty("fx.excludes").orNull?.split(',')?.forEach { excludes.add(it) }
 }
 
