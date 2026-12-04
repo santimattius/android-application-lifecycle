@@ -9,6 +9,8 @@ kotlin {
     jvmToolchain(17)
 }
 
+apply(from = "publishing.gradle.kts")
+
 gradlePlugin {
     plugins {
         create("activityTracker") {
