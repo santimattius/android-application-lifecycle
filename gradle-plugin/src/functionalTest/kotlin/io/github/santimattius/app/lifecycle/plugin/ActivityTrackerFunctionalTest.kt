@@ -18,7 +18,7 @@ import org.junit.rules.TemporaryFolder
  * states which earlier state it relies on.
  */
 @FixMethodOrder(MethodSorters.NAME_ASCENDING)
-class LaunchTrackingFunctionalTest {
+class ActivityTrackerFunctionalTest {
 
     companion object {
         @ClassRule
@@ -55,13 +55,13 @@ class LaunchTrackingFunctionalTest {
     fun t1_debugIsRewrittenAndReleaseIsNotByDefault() {
         val result = project.build("assembleDebug", "assembleRelease")
 
-        assertEquals(TaskOutcome.SUCCESS, result.outcome(":app:checkDebugLaunchTrackingHooks"))
+        assertEquals(TaskOutcome.SUCCESS, result.outcome(":app:checkDebugActivityTrackerHooks"))
         assertEquals(TaskOutcome.SUCCESS, result.outcome(DEBUG_TASK))
         assertRewritten(transformed("debug", "Launcher", "com.fixture.app"))
         assertRewritten(transformed("debug", "ExcludedLauncher", "com.fixture.excluded"))
 
         assertNull("release must not be transformed by default", result.outcome(RELEASE_TASK))
-        assertNull(result.outcome(":app:checkReleaseLaunchTrackingHooks"))
+        assertNull(result.outcome(":app:checkReleaseActivityTrackerHooks"))
         assertFalse(project.dir.resolve("app/build/intermediates/classes/release").exists())
         assertNotRewritten(project.dir.resolve("app/build/intermediates/javac/release/compileReleaseJavaWithJavac/classes/com/fixture/app/Launcher.class"))
     }
@@ -91,7 +91,7 @@ class LaunchTrackingFunctionalTest {
         assertTrue(second.output, "Reusing configuration cache" in second.output)
         assertTrue(second.output, "Configuration cache entry reused" in second.output)
         assertTrue(second.outcome(DEBUG_TASK) in setOf(TaskOutcome.UP_TO_DATE, TaskOutcome.FROM_CACHE))
-        assertTrue(second.outcome(":app:checkDebugLaunchTrackingHooks") in setOf(TaskOutcome.UP_TO_DATE, TaskOutcome.FROM_CACHE))
+        assertTrue(second.outcome(":app:checkDebugActivityTrackerHooks") in setOf(TaskOutcome.UP_TO_DATE, TaskOutcome.FROM_CACHE))
         assertRewritten(transformed("debug", "Launcher", "com.fixture.app"))
     }
 
@@ -103,7 +103,7 @@ class LaunchTrackingFunctionalTest {
     fun t4_missingHooksFailsFast() {
         val result = project.buildAndFail("assembleDebug", "-Pfx.noHooks=true", "--configuration-cache")
 
-        assertEquals(TaskOutcome.FAILED, result.outcome(":app:checkDebugLaunchTrackingHooks"))
+        assertEquals(TaskOutcome.FAILED, result.outcome(":app:checkDebugActivityTrackerHooks"))
         assertTrue(result.output, "Add the :core dependency" in result.output)
         assertTrue(result.output, "io.github.santimattius.app.lifecycle.core.LaunchHooks" in result.output)
         assertTrue(result.output, "Calculating task graph" in result.output)

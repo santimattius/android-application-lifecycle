@@ -10,11 +10,11 @@ import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
-class LaunchTrackingExtensionTest {
+class ActivityTrackerExtensionTest {
 
     private fun extension() = ProjectBuilder.builder().build().let { project ->
-        project.pluginManager.apply("io.github.santimattius.app.lifecycle.launch-tracking")
-        project.extensions.getByType(LaunchTrackingExtension::class.java)
+        project.pluginManager.apply("io.github.santimattius.activity-tracker")
+        project.extensions.getByType(ActivityTrackerExtension::class.java)
     }
 
     @Test
@@ -44,8 +44,8 @@ class LaunchTrackingExtensionTest {
     @Test
     fun applyingWithoutAndroidIsANoOpThatStillRegistersTheExtension() {
         val project = ProjectBuilder.builder().build()
-        project.pluginManager.apply("io.github.santimattius.app.lifecycle.launch-tracking")
-        assertNotNull(project.extensions.findByName("launchTracking"))
+        project.pluginManager.apply("io.github.santimattius.activity-tracker")
+        assertNotNull(project.extensions.findByName("activityTracker"))
     }
 
     @Test
@@ -83,7 +83,7 @@ class LaunchTrackingExtensionTest {
                 validateExcludes(listOf("com.example", bad))
                 org.junit.Assert.fail("expected a GradleException for '$bad'")
             } catch (e: org.gradle.api.GradleException) {
-                assertTrue(e.message!!, "launchTracking.excludes" in e.message!!)
+                assertTrue(e.message!!, "activityTracker.excludes" in e.message!!)
             }
         }
     }

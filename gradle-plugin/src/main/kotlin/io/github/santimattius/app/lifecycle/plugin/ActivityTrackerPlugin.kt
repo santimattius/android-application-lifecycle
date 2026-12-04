@@ -16,10 +16,10 @@ import org.gradle.api.attributes.Attribute
  * warning and nothing else. Apply it to the application module only, and give that module the
  * `:core` runtime as a dependency.
  */
-class LaunchTrackingPlugin : Plugin<Project> {
+class ActivityTrackerPlugin : Plugin<Project> {
 
     override fun apply(project: Project) {
-        val extension = project.extensions.create(LaunchTrackingExtension.NAME, LaunchTrackingExtension::class.java)
+        val extension = project.extensions.create(ActivityTrackerExtension.NAME, ActivityTrackerExtension::class.java)
 
         project.pluginManager.withPlugin("com.android.application") {
             val components = project.extensions.getByType(ApplicationAndroidComponentsExtension::class.java)
@@ -59,7 +59,7 @@ class LaunchTrackingPlugin : Plugin<Project> {
         project.pluginManager.withPlugin("com.android.library") {
             project.logger.warn(
                 "launch tracking: ignored on library module ${project.path}; apply " +
-                    "io.github.santimattius.app.lifecycle.launch-tracking to the application module instead.",
+                    "io.github.santimattius.activity-tracker to the application module instead.",
             )
         }
     }
@@ -67,7 +67,7 @@ class LaunchTrackingPlugin : Plugin<Project> {
     /** Registers the fail-fast check and makes the class transform (and the assemble lifecycle) wait for it. */
     private fun registerHooksCheck(project: Project, variant: Variant) {
         val check = project.tasks.register(
-            variant.computeTaskName("check", "LaunchTrackingHooks"),
+            variant.computeTaskName("check", "ActivityTrackerHooks"),
             CheckLaunchHooksTask::class.java,
         ) { task ->
             task.description = "Fails when the runtime hooks of launch tracking are not on the classpath."
@@ -78,7 +78,7 @@ class LaunchTrackingPlugin : Plugin<Project> {
                 }.files,
             )
             task.projectPath.set(project.path)
-            task.marker.set(project.layout.buildDirectory.file("intermediates/launchTracking/${variant.name}/hooks-checked"))
+            task.marker.set(project.layout.buildDirectory.file("intermediates/activityTracker/${variant.name}/hooks-checked"))
         }
         val gated = setOf(
             variant.computeTaskName("transform", "ClassesWithAsm"),

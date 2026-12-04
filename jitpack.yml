@@ -1,0 +1,6 @@
+# JitPack builds a tag (for example v0.1.0-alpha01) and exports it as $VERSION.
+jdk:
+  - openjdk17
+install:
+  - ./gradlew -p gradle-plugin publishToMavenLocal -PactivityTracker.version=$VERSION
+  - ./gradlew :core:publishReleasePublicationToMavenLocal -PactivityTracker.version=$VERSION

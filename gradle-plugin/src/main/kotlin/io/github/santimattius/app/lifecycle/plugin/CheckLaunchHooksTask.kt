@@ -45,7 +45,7 @@ abstract class CheckLaunchHooksTask : DefaultTask() {
                 "Launch tracking is enabled for ${projectPath.get()} but the runtime class " +
                     "${HOOKS_CLASS_ENTRY.removeSuffix(".class").replace('/', '.')} is not on its runtime " +
                     "classpath. Add the :core dependency (implementation(project(\":core\")) or its published " +
-                    "artifact) to this module, or disable the rewrite with launchTracking { enabled.set(false) }.",
+                    "artifact) to this module, or disable the rewrite with activityTracker { enabled.set(false) }.",
             )
         }
         marker.get().asFile.apply { parentFile.mkdirs() }.writeText("ok\n")

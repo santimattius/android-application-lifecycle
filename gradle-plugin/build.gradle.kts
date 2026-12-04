@@ -9,13 +9,15 @@ kotlin {
     jvmToolchain(17)
 }
 
+apply(from = "publishing.gradle.kts")
+
 gradlePlugin {
     plugins {
-        create("launchTracking") {
-            id = "io.github.santimattius.app.lifecycle.launch-tracking"
-            implementationClass = "io.github.santimattius.app.lifecycle.plugin.LaunchTrackingPlugin"
-            displayName = "Launch tracking"
-            description = "Rewrites startActivity-style call sites to report launches to the lifecycle runtime."
+        create("activityTracker") {
+            id = "io.github.santimattius.activity-tracker"
+            implementationClass = "io.github.santimattius.app.lifecycle.plugin.ActivityTrackerPlugin"
+            displayName = "Activity Tracker"
+            description = "Rewrites startActivity-style call sites so Activity Tracker can report launches."
         }
     }
 }

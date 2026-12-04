@@ -6,7 +6,7 @@ import org.gradle.api.provider.Property
 import org.gradle.api.provider.SetProperty
 
 /**
- * The `launchTracking { }` DSL.
+ * The `activityTracker { }` DSL.
  *
  * Scope: only the main variants of an application module are instrumented. Unit-test and
  * androidTest components are not, and dynamic-feature modules are not supported. A call whose
@@ -17,7 +17,7 @@ import org.gradle.api.provider.SetProperty
  * `instrumentDependencies` when AGP creates the variants (after the build script has run),
  * `excludes` only when a class is transformed, as a task input of the instrumentation.
  */
-abstract class LaunchTrackingExtension {
+abstract class ActivityTrackerExtension {
 
     /** Master switch. When false no variant is instrumented. Default true. */
     abstract val enabled: Property<Boolean>
@@ -44,7 +44,7 @@ abstract class LaunchTrackingExtension {
     }
 
     companion object {
-        const val NAME = "launchTracking"
+        const val NAME = "activityTracker"
 
         /** Frameworks that never start the app's own activities and are expensive to scan. */
         val DEFAULT_EXCLUDES: List<String> = listOf(
@@ -64,7 +64,7 @@ internal fun validateExcludes(excludes: Collection<String>) {
     try {
         InstrumentationFilter(excludes)
     } catch (e: IllegalArgumentException) {
-        throw GradleException("launchTracking.excludes is invalid: ${e.message}", e)
+        throw GradleException("activityTracker.excludes is invalid: ${e.message}", e)
     }
 }
 
