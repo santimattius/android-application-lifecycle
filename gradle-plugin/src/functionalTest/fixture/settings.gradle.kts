@@ -13,6 +13,6 @@ dependencyResolutionManagement {
     }
 }
 
-rootProject.name = "launch-tracking-fixture"
+rootProject.name = "activity-tracker-fixture"
 include(":app")
 include(":hooks")

@@ -67,7 +67,7 @@ class ActivityTrackerPlugin : Plugin<Project> {
     /** Registers the fail-fast check and makes the class transform (and the assemble lifecycle) wait for it. */
     private fun registerHooksCheck(project: Project, variant: Variant) {
         val check = project.tasks.register(
-            variant.computeTaskName("check", "LaunchTrackingHooks"),
+            variant.computeTaskName("check", "ActivityTrackerHooks"),
             CheckLaunchHooksTask::class.java,
         ) { task ->
             task.description = "Fails when the runtime hooks of launch tracking are not on the classpath."
