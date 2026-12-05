@@ -199,9 +199,14 @@ The legacy `ApplicationLifecycle` and `ApplicationLifecycleObserver` classes, an
 
 Run the plugin tests with `./gradlew -p gradle-plugin test functionalTest` and the library unit tests with `./gradlew :core:testDebugUnitTest`.
 
-## Related articles
+## Related articles and examples
 
-- [Foreground and Background Events in Android: How Can You Effectively Identify Them?](https://medium.com/@santimattius/detect-when-our-app-is-sent-to-the-foreground-or-background-on-android-how-can-you-effectively-fb9e539796ea)
+The original examples live in their own branches, frozen at the state each article describes. They predate Activity Tracker and are not maintained.
+
+| Article | Example branch |
+|---------|----------------|
+| [Foreground and Background Events in Android: How Can You Effectively Identify Them?](https://medium.com/@santimattius/detect-when-our-app-is-sent-to-the-foreground-or-background-on-android-how-can-you-effectively-fb9e539796ea) | [`detecting-foreground-and-background-events`](https://github.com/santimattius/android-application-lifecycle/tree/detecting-foreground-and-background-events) |
+| [Stop Override Activity/Fragment Lifecycle Methods in Android](https://medium.com/@santimattius/stop-override-activity-fragment-lifecycle-methods-in-android-b0e0bb2b5748) | [`stop-override-lifecycle-methods-in-android`](https://github.com/santimattius/android-application-lifecycle/tree/stop-override-lifecycle-methods-in-android) |
 
 ## Contributing
 
