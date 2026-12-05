@@ -138,10 +138,16 @@ When tracing is enabled, the tracker writes system trace sections (visible in Pe
 |-------|---------|
 | `ActivityTracker.appStart` | initializer to the first frame of the first activity |
 | `ActivityTracker.firstFrame <Class>` | activity creation to its first frame |
+| `ActivityTracker.launch <Class>` | an instrumented `startActivity` call to the first frame of the first real screen; one span for a whole chain through trampolines. It starts before the system sees the intent, which `transition` cannot do |
 | `ActivityTracker.transition from <Class>` | pause of the origin to the first frame of the destination |
+| `ActivityTracker.transition from <Origin> to <Destination>` | marker at the end of a completed transition, naming both screens (the span above cannot, the destination is unknown when it opens) |
 | `ActivityTracker.transition.cancelled` | marker, a transition that never reached a first frame |
 | `ActivityTracker.appStart.abandoned` | marker, the app start was abandoned |
 | `ActivityTracker.foreground` | counter, 1 while some activity is started |
+
+#### Launch phases and main thread state
+
+`docs/perfetto/launch-phases.sql` splits every `ActivityTracker.launch` span into phases (call to system_server, to the pause of the origin, to the bind of the activity in `ActivityThread`, to the first frame) and sums the state of the app main thread (Running, Runnable, Sleeping) until the bind. Record with the atrace tags of your package and the scheduler, for example `record_android_trace -a <your.package> sched gfx view am wm`, then run the file in the Query (SQL) page of ui.perfetto.dev. A trampoline has no UI, so its own `firstFrame` span stays open until it stops and is not a measure of its cost; read the phases instead.
 
 ### Main thread cost
 

@@ -367,6 +367,86 @@ class TracePlannerTest {
     }
 
     @Test
+    fun `a completed transition leaves a marker that names origin and destination`() {
+        launchB()
+        planner.onFirstFrame(b)
+        assertTrue("B ActivityTracker.transition from HomeActivity to DetailActivity" in sink.log)
+    }
+
+    @Test
+    fun `a cancelled transition leaves no origin and destination marker`() {
+        show(a, aName)
+        planner.onFirstFrame(a)
+        planner.onPaused(a, false)
+        planner.onResumed(a)
+        assertTrue(sink.log.none { it.contains(" to ") })
+    }
+
+    // region Launch span
+
+    private fun shownA() {
+        show(a, aName)
+        planner.onFirstFrame(a)
+        sink.log.clear()
+    }
+
+    @Test
+    fun `a launch span starts at the call and ends at the first frame of the destination`() {
+        shownA()
+        planner.onLaunchCall(bName)
+        assertTrue("S ActivityTracker.launch DetailActivity" in sink.log)
+        planner.onPaused(a, false)
+        show(b, bName)
+        assertTrue("ActivityTracker.launch DetailActivity" in sink.openAsyncNames)
+        planner.onFirstFrame(b)
+        assertFalse("ActivityTracker.launch DetailActivity" in sink.openAsyncNames)
+        assertTrue("F ActivityTracker.launch DetailActivity" in sink.log)
+    }
+
+    @Test
+    fun `a launch through a trampoline stays one span until the real screen draws`() {
+        shownA()
+        planner.onLaunchCall(cName)
+        planner.onLaunchCall(bName) // the trampoline starts the real screen: same launch
+        assertEquals(
+            listOf("S ActivityTracker.launch TrampolineActivity"),
+            sink.log.filter { it.startsWith("S ActivityTracker.launch") },
+        )
+        planner.onPaused(a, false)
+        create(c, cName, trampoline = true)
+        planner.onFirstFrame(c)
+        assertTrue("ActivityTracker.launch TrampolineActivity" in sink.openAsyncNames)
+        show(b, bName)
+        planner.onFirstFrame(b)
+        assertFalse("ActivityTracker.launch TrampolineActivity" in sink.openAsyncNames)
+    }
+
+    @Test
+    fun `a launch without a known target uses the plain name`() {
+        shownA()
+        planner.onLaunchCall(null)
+        assertTrue("S ActivityTracker.launch" in sink.log)
+    }
+
+    @Test
+    fun `a launch left open is closed when the app goes to the background`() {
+        shownA()
+        planner.onLaunchCall(bName)
+        planner.onPaused(a, false)
+        planner.onStopped(a, false)
+        assertEquals(emptyList<String>(), sink.openAsyncNames)
+    }
+
+    @Test
+    fun `a launch call writes nothing when tracing is off`() {
+        sink.enabled = false
+        planner.onLaunchCall(bName)
+        assertQuiet()
+    }
+
+    // endregion
+
+    @Test
     fun `resuming the origin cancels the transition`() {
         show(a, aName)
         planner.onFirstFrame(a)

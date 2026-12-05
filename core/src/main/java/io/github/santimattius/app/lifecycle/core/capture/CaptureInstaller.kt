@@ -94,7 +94,7 @@ internal object CaptureInstaller {
             trace = trace,
         )
         application.registerActivityLifecycleCallbacks(capture)
-        LaunchRuntime.install(submit = pipeline::submit, knownIdOf = capture::knownIdOf)
+        LaunchRuntime.install(submit = pipeline::submit, knownIdOf = capture::knownIdOf, onCall = trace::onLaunchCall)
 
         if (explicit != null) {
             resolver.resolve()

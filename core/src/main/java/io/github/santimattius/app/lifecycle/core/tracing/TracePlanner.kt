@@ -25,7 +25,14 @@ internal enum class TraceCallback(val methodName: String) {
  * - `ActivityTracker.transition from <Class>` (async): from the pause of the origin until the next
  *   first frame of another activity. The destination is the `firstFrame` span that ends at the
  *   same time. Cancelled, with an `ActivityTracker.transition.cancelled` marker, when no
- *   transition follows.
+ *   transition follows. A completed transition also leaves an `ActivityTracker.transition from
+ *   <Origin> to <Destination>` marker at its end.
+ * - `ActivityTracker.launch <Class>` (async): from an instrumented start activity call until the
+ *   first frame of the first screen that is not a declared trampoline, so a chain through
+ *   trampolines is one span. `<Class>` is the target of the first call, left out when unknown.
+ *   Only one is open at a time: a call made while it is open (a trampoline starting the real
+ *   screen) belongs to it. It starts at the call, before the system sees the intent, which the
+ *   `transition` span cannot do because it starts at the pause of the origin.
  * - `ActivityTracker.foreground` (counter): 1 while some activity is started.
  *
  * Every begin is recorded and every end is issued from that record, so nothing stays open on any
@@ -56,6 +63,7 @@ internal class TracePlanner(
         }
         val firstFrame = fit("$FIRST_FRAME ", simple, "")
         val transition = fit("$TRANSITION ", simple, "")
+        val launch = fit("$LAUNCH ", simple, "")
     }
 
     private class ActivityState(val names: Names, val className: String, val declaredTrampoline: Boolean) {
@@ -91,6 +99,9 @@ internal class TracePlanner(
     private var transitionOriginId = 0L
     private var transitionOriginClass = ""
     private var transitionAt = 0L
+    private var launchName: String? = null
+    private var launchCookie = 0
+    private var launchAt = 0L
 
     private fun canBegin() = configured && sink.isEnabled
 
@@ -105,6 +116,7 @@ internal class TracePlanner(
             activities.values.forEach(::endActivitySpan)
             activities.clear()
             endTransition(cancelled = false)
+            endLaunch()
             startedCount = 0
             if (foreground) sink.counter(FOREGROUND, 0)
             foreground = false
@@ -228,6 +240,24 @@ internal class TracePlanner(
         }
     }
 
+    /**
+     * An instrumented start activity call is about to run, on any thread. [targetClassName] is the
+     * explicit component of the first intent, or `null`.
+     */
+    fun onLaunchCall(targetClassName: String?) {
+        if (!canBegin()) return
+        synchronized(lock) {
+            expireTransition()
+            if (launchName != null || !sink.isEnabled) return
+            val name = if (targetClassName == null) LAUNCH else namesOf(targetClassName).launch
+            launchName = name
+            launchCookie = nextCookie++
+            launchAt = clock()
+            sink.beginAsync(name, launchCookie)
+            tracking = true
+        }
+    }
+
     fun onPaused(instanceId: Long, changingConfigurations: Boolean) {
         if (!tracking) return
         synchronized(lock) {
@@ -288,8 +318,9 @@ internal class TracePlanner(
             if (!state.declaredTrampoline) {
                 if (appStartOpen) endAppStart(abandoned = false)
                 appStartResolved = true
+                endLaunch()
                 if (transitionName != null && transitionOriginId != instanceId) {
-                    endTransition(cancelled = false)
+                    endTransition(cancelled = false, destinationClass = state.className)
                 }
             }
             refresh()
@@ -306,6 +337,7 @@ internal class TracePlanner(
         sink.counter(FOREGROUND, 0)
         endAppStart(abandoned = true)
         appStartResolved = true
+        endLaunch()
         endTransition(cancelled = true)
     }
 
@@ -322,17 +354,30 @@ internal class TracePlanner(
         if (abandoned) marker(APP_START_ABANDONED)
     }
 
-    private fun endTransition(cancelled: Boolean) {
+    private fun endTransition(cancelled: Boolean, destinationClass: String? = null) {
         val name = transitionName ?: return
         transitionName = null
         sink.endAsync(name, transitionCookie)
-        if (cancelled) marker(TRANSITION_CANCELLED)
+        if (cancelled) {
+            marker(TRANSITION_CANCELLED)
+        } else if (destinationClass != null) {
+            // The span name cannot carry the destination (it is unknown when the span opens and a
+            // section cannot be renamed), so a completed transition also leaves this marker.
+            marker(fit("$TRANSITION ", "${simpleName(transitionOriginClass)} to ${simpleName(destinationClass)}", ""))
+        }
     }
 
     private fun expireTransition() {
         if (transitionName != null && clock() - transitionAt > TRANSITION_TIMEOUT_NANOS) {
             endTransition(cancelled = true)
         }
+        if (launchName != null && clock() - launchAt > TRANSITION_TIMEOUT_NANOS) endLaunch()
+    }
+
+    private fun endLaunch() {
+        val name = launchName ?: return
+        launchName = null
+        sink.endAsync(name, launchCookie)
     }
 
     /** An empty section, to flag an outcome that has no name of its own. */
@@ -341,11 +386,14 @@ internal class TracePlanner(
         sink.endSection()
     }
 
+    private fun simpleName(className: String) = className.substringAfterLast('.')
+
     private fun namesOf(className: String): Names =
         names.getOrPut(className) { Names(className.substringAfterLast('.')) }
 
     private fun refresh() {
-        tracking = syncOpen || appStartOpen || transitionName != null || activities.isNotEmpty()
+        tracking = syncOpen || appStartOpen || transitionName != null || launchName != null ||
+            activities.isNotEmpty()
     }
 
     // endregion
@@ -354,6 +402,7 @@ internal class TracePlanner(
         const val APP_START = "ActivityTracker.appStart"
         const val APP_START_ABANDONED = "ActivityTracker.appStart.abandoned"
         const val FIRST_FRAME = "ActivityTracker.firstFrame"
+        const val LAUNCH = "ActivityTracker.launch"
         const val TRANSITION = "ActivityTracker.transition from"
         const val TRANSITION_CANCELLED = "ActivityTracker.transition.cancelled"
         const val FOREGROUND = "ActivityTracker.foreground"
