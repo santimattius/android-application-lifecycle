@@ -139,6 +139,7 @@ When tracing is enabled, the tracker writes system trace sections (visible in Pe
 | `ActivityTracker.appStart` | initializer to the first frame of the first activity |
 | `ActivityTracker.firstFrame <Class>` | activity creation to its first frame |
 | `ActivityTracker.transition from <Class>` | pause of the origin to the first frame of the destination |
+| `ActivityTracker.transition from <Origin> to <Destination>` | marker at the end of a completed transition, naming both screens (the span above cannot, the destination is unknown when it opens) |
 | `ActivityTracker.transition.cancelled` | marker, a transition that never reached a first frame |
 | `ActivityTracker.appStart.abandoned` | marker, the app start was abandoned |
 | `ActivityTracker.foreground` | counter, 1 while some activity is started |

@@ -25,7 +25,8 @@ internal enum class TraceCallback(val methodName: String) {
  * - `ActivityTracker.transition from <Class>` (async): from the pause of the origin until the next
  *   first frame of another activity. The destination is the `firstFrame` span that ends at the
  *   same time. Cancelled, with an `ActivityTracker.transition.cancelled` marker, when no
- *   transition follows.
+ *   transition follows. A completed transition also leaves an `ActivityTracker.transition from
+ *   <Origin> to <Destination>` marker at its end.
  * - `ActivityTracker.foreground` (counter): 1 while some activity is started.
  *
  * Every begin is recorded and every end is issued from that record, so nothing stays open on any
@@ -289,7 +290,7 @@ internal class TracePlanner(
                 if (appStartOpen) endAppStart(abandoned = false)
                 appStartResolved = true
                 if (transitionName != null && transitionOriginId != instanceId) {
-                    endTransition(cancelled = false)
+                    endTransition(cancelled = false, destinationClass = state.className)
                 }
             }
             refresh()
@@ -322,11 +323,17 @@ internal class TracePlanner(
         if (abandoned) marker(APP_START_ABANDONED)
     }
 
-    private fun endTransition(cancelled: Boolean) {
+    private fun endTransition(cancelled: Boolean, destinationClass: String? = null) {
         val name = transitionName ?: return
         transitionName = null
         sink.endAsync(name, transitionCookie)
-        if (cancelled) marker(TRANSITION_CANCELLED)
+        if (cancelled) {
+            marker(TRANSITION_CANCELLED)
+        } else if (destinationClass != null) {
+            // The span name cannot carry the destination (it is unknown when the span opens and a
+            // section cannot be renamed), so a completed transition also leaves this marker.
+            marker(fit("$TRANSITION ", "${simpleName(transitionOriginClass)} to ${simpleName(destinationClass)}", ""))
+        }
     }
 
     private fun expireTransition() {
@@ -340,6 +347,8 @@ internal class TracePlanner(
         sink.beginSection(name)
         sink.endSection()
     }
+
+    private fun simpleName(className: String) = className.substringAfterLast('.')
 
     private fun namesOf(className: String): Names =
         names.getOrPut(className) { Names(className.substringAfterLast('.')) }

@@ -367,6 +367,22 @@ class TracePlannerTest {
     }
 
     @Test
+    fun `a completed transition leaves a marker that names origin and destination`() {
+        launchB()
+        planner.onFirstFrame(b)
+        assertTrue("B ActivityTracker.transition from HomeActivity to DetailActivity" in sink.log)
+    }
+
+    @Test
+    fun `a cancelled transition leaves no origin and destination marker`() {
+        show(a, aName)
+        planner.onFirstFrame(a)
+        planner.onPaused(a, false)
+        planner.onResumed(a)
+        assertTrue(sink.log.none { it.contains(" to ") })
+    }
+
+    @Test
     fun `resuming the origin cancels the transition`() {
         show(a, aName)
         planner.onFirstFrame(a)
