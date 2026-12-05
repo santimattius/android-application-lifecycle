@@ -48,3 +48,24 @@ join (
 where ts.ts < b.bind and ts.ts + ts.dur > l.ts
 group by l.id, ts.state
 order by l.ts, ms desc;
+
+-- Timeline of every launch: the events inside its span, in ms from the startActivity call. Read it
+-- to split a chain through a trampoline: the first activityStart is the trampoline (see its
+-- onCreate), the second startActivityInner is the trampoline starting the real screen, the second
+-- activityPause is the trampoline pausing, and the next activityStart is the real screen binding.
+select
+  l.id as launch_id,
+  l.name as launch,
+  round((s.ts - l.ts) / 1e6, 1) as off_ms,
+  round(s.dur / 1e6, 1) as dur_ms,
+  s.name,
+  coalesce(t.name, '-') as thread
+from _launch l
+join slice s on s.ts >= l.ts and s.ts <= l.ts + l.dur
+left join thread_track tt on s.track_id = tt.id
+left join thread t using (utid)
+left join process p on t.upid = p.upid
+where (s.name in ('startActivityInner', 'activityPause', 'activityStart', 'activityResume')
+       or s.name like '%.onCreate' or s.name like 'ActivityTracker.firstFrame%')
+  and (p.upid = l.upid or p.name = 'system_server' or p.upid is null)
+order by l.id, s.ts;
