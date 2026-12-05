@@ -27,7 +27,9 @@ class LaunchReporterTest {
         nanoTime = { monotonic },
         threadName = { thread },
         isMainThread = { onMain },
+        onCall = { calledWith.add(it) },
     )
+    private val calledWith = mutableListOf<String?>()
 
     private fun snap(component: String) = IntentSnapshot(
         action = null, componentClassName = component, dataScheme = null,
@@ -40,6 +42,22 @@ class LaunchReporterTest {
         reportable: (T) -> Boolean = { true },
         call: () -> T,
     ): T = reporter.track("A", "go", id, snapshots, reportable, call)
+
+    @Test
+    fun tellsTheTraceAboutTheTargetOnceBeforeTheCall() {
+        track {
+            assertEquals(listOf<String?>("B"), calledWith) // already told when the call runs
+            "result"
+        }
+        assertEquals(listOf<String?>("B"), calledWith)
+    }
+
+    @Test
+    fun doesNotTellTheTraceWhenTheTrackerIsNotInitialized() {
+        sinkAvailable = false
+        track { "result" }
+        assertEquals(emptyList<String?>(), calledWith)
+    }
 
     @Test
     fun reportsOneSignalWithTheValuesOfTheCall() {

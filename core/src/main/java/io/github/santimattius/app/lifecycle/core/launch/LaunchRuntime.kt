@@ -24,6 +24,9 @@ internal object LaunchRuntime {
     @Volatile
     private var knownIdOf: ((Activity) -> Long?)? = null
 
+    @Volatile
+    private var onCall: ((String?) -> Unit)? = null
+
     private val emptySnapshot = IntentSnapshot(
         action = null,
         componentClassName = null,
@@ -39,9 +42,11 @@ internal object LaunchRuntime {
         nanoTime = System::nanoTime,
         threadName = { Thread.currentThread().name },
         isMainThread = { Looper.getMainLooper().thread === Thread.currentThread() },
+        onCall = { target -> onCall?.invoke(target) },
     )
 
-    fun install(submit: (Signal) -> Unit, knownIdOf: (Activity) -> Long?) {
+    fun install(submit: (Signal) -> Unit, knownIdOf: (Activity) -> Long?, onCall: (String?) -> Unit = {}) {
+        this.onCall = onCall
         this.knownIdOf = knownIdOf
         this.submit = submit
     }

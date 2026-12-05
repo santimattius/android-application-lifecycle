@@ -34,6 +34,7 @@ internal class LaunchReporter(
     private val nanoTime: () -> Long,
     private val threadName: () -> String,
     private val isMainThread: () -> Boolean,
+    private val onCall: (String?) -> Unit = {},
 ) {
 
     private val depth = ThreadLocal.withInitial { IntArray(1) }
@@ -100,6 +101,11 @@ internal class LaunchReporter(
         }
 
         if (intents == null) return call()
+        // Before the call, so a trace span can start at the moment the intent is posted.
+        try {
+            onCall(intents.firstOrNull()?.componentClassName)
+        } catch (_: Throwable) {
+        }
         return if (main) {
             reportAfter(submit, timestamp, id, callerClass, callerMethod, name, intents, reportable, call)
         } else {
