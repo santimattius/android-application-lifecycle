@@ -21,7 +21,8 @@ internal enum class TraceCallback(val methodName: String) {
  *   in the background, when the app is backgrounded first, or on [abandonAppStart].
  * - `<Class>.onCreate` ... `<Class>.onDestroy` (sync, API 29+): wrap the activity's own callback.
  * - `ActivityTracker.firstFrame <Class>` (async): from creation to the first frame of that
- *   instance, or until it is stopped or destroyed without drawing.
+ *   instance, or until it is stopped or destroyed without an observed frame. An
+ *   `ActivityTracker.noFirstFrame <Class>` marker identifies that second outcome.
  * - `ActivityTracker.transition from <Class>` (async): from the pause of the origin until the next
  *   first frame of another activity. The destination is the `firstFrame` span that ends at the
  *   same time. Cancelled, with an `ActivityTracker.transition.cancelled` marker, when no
@@ -284,7 +285,7 @@ internal class TracePlanner(
             }
             if (changingConfigurations) return
             // A frame drawn after the app was away would not measure the launch.
-            endActivitySpan(state)
+            endWithoutObservedFrame(state)
             if (wasStarted) backgroundIfNothingStarted()
             refresh()
         }
@@ -299,7 +300,7 @@ internal class TracePlanner(
                 startedCount--
                 if (!changingConfigurations) backgroundIfNothingStarted()
             }
-            endActivitySpan(state)
+            endWithoutObservedFrame(state)
             if (activities.isEmpty()) endTransition(cancelled = true)
             refresh()
         }
@@ -339,6 +340,12 @@ internal class TracePlanner(
         appStartResolved = true
         endLaunch()
         endTransition(cancelled = true)
+    }
+
+    private fun endWithoutObservedFrame(state: ActivityState) {
+        if (state.openName == null) return
+        endActivitySpan(state)
+        marker(fit("$NO_FIRST_FRAME ", simpleName(state.className), ""))
     }
 
     private fun endActivitySpan(state: ActivityState) {
@@ -402,6 +409,7 @@ internal class TracePlanner(
         const val APP_START = "ActivityTracker.appStart"
         const val APP_START_ABANDONED = "ActivityTracker.appStart.abandoned"
         const val FIRST_FRAME = "ActivityTracker.firstFrame"
+        private const val NO_FIRST_FRAME = "ActivityTracker.noFirstFrame"
         const val LAUNCH = "ActivityTracker.launch"
         const val TRANSITION = "ActivityTracker.transition from"
         const val TRANSITION_CANCELLED = "ActivityTracker.transition.cancelled"

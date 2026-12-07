@@ -137,7 +137,8 @@ When tracing is enabled, the tracker writes system trace sections (visible in Pe
 | Slice | Meaning |
 |-------|---------|
 | `ActivityTracker.appStart` | initializer to the first frame of the first activity |
-| `ActivityTracker.firstFrame <Class>` | activity creation to its first frame |
+| `ActivityTracker.firstFrame <Class>` | activity creation to its first observed frame, or until the activity stops or is destroyed without one |
+| `ActivityTracker.noFirstFrame <Class>` | marker at the end of a `firstFrame` slice when no frame was observed before it closed |
 | `ActivityTracker.launch <Class>` | an instrumented `startActivity` call to the first frame of the first real screen; one span for a whole chain through trampolines. It starts before the system sees the intent, which `transition` cannot do |
 | `ActivityTracker.transition from <Class>` | pause of the origin to the first frame of the destination |
 | `ActivityTracker.transition from <Origin> to <Destination>` | marker at the end of a completed transition, naming both screens (the span above cannot, the destination is unknown when it opens) |
@@ -147,7 +148,7 @@ When tracing is enabled, the tracker writes system trace sections (visible in Pe
 
 #### Launch phases and main thread state
 
-`docs/perfetto/launch-phases.sql` splits every `ActivityTracker.launch` span into phases (call to system_server, to the pause of the origin, to the bind of the activity in `ActivityThread`, to the first frame) and sums the state of the app main thread (Running, Runnable, Sleeping) until the bind. Record with the atrace tags of your package and the scheduler, for example `record_android_trace -a <your.package> sched gfx view am wm`, then run the file in the Query (SQL) page of ui.perfetto.dev. A trampoline has no UI, so its own `firstFrame` span stays open until it stops and is not a measure of its cost; read the phases instead.
+`docs/perfetto/launch-phases.sql` splits every `ActivityTracker.launch` span into phases (call to system_server, to the pause of the origin, to the bind of the activity in `ActivityThread`, to the first frame) and sums the state of the app main thread (Running, Runnable, Sleeping) until the bind. Record with the atrace tags of your package and the scheduler, for example `record_android_trace -a <your.package> sched gfx view am wm`, then run the file in the Query (SQL) page of ui.perfetto.dev. For a trampoline that never draws, `noFirstFrame` marks its `firstFrame` slice as incomplete. Do not read that slice as time to a frame; use the launch phases to see the cost of each step in the chain.
 
 ### Main thread cost
 
