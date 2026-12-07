@@ -296,6 +296,9 @@ class TracePlannerTest {
         assertEquals(listOf("S ActivityTracker.firstFrame HomeActivity"), sink.log)
         planner.onFirstFrame(a)
         assertEquals(emptyList<String>(), sink.openAsyncNames)
+        planner.onStopped(a, false)
+        planner.onDestroyed(a, false)
+        assertEquals(listOf("S ActivityTracker.firstFrame HomeActivity", "F ActivityTracker.firstFrame HomeActivity"), sink.log)
     }
 
     @Test
@@ -311,6 +314,7 @@ class TracePlannerTest {
         create(a, aName)
         planner.onDestroyed(a, false)
         assertEquals(emptyList<String>(), sink.openAsyncNames)
+        assertTrue("B ActivityTracker.noFirstFrame HomeActivity" in sink.log)
     }
 
     @Test
@@ -500,6 +504,28 @@ class TracePlannerTest {
         planner.onDestroyed(a, true)
         create(b, aName, recreated = true)
         assertFalse("ActivityTracker.transition from HomeActivity" in sink.openAsyncNames)
+    }
+
+    @Test
+    fun `a trampoline without a frame is marked without completing its launch or transition`() {
+        shownA()
+        planner.onLaunchCall(cName)
+        planner.onPaused(a, false)
+        create(c, cName)
+        planner.onStarted(c)
+        planner.onStopped(c, false)
+        assertEquals(
+            listOf("ActivityTracker.launch TrampolineActivity", "ActivityTracker.transition from HomeActivity"),
+            sink.openAsyncNames,
+        )
+        planner.onDestroyed(c, false)
+        show(b, bName)
+        planner.onFirstFrame(b)
+        assertEquals(emptyList<String>(), sink.openAsyncNames)
+        assertEquals(
+            listOf("F ActivityTracker.firstFrame TrampolineActivity", "B ActivityTracker.noFirstFrame TrampolineActivity"),
+            sink.log.filter { it.startsWith("F ActivityTracker.firstFrame TrampolineActivity") || it.startsWith("B ActivityTracker.noFirstFrame") },
+        )
     }
 
     @Test
