@@ -18,9 +18,9 @@ Activity Tracker observes an Android application and its activities and reports 
 
 ## Installation
 
-Artifacts are published through [JitPack](https://jitpack.io) from alpha tags (for example `v0.1.0-alpha01`). Replace `<tag>` with the tag you want.
+Artifacts are published through [JitPack](https://jitpack.io) from alpha tags (for example `v0.1.0-alpha02`). Replace `<tag>` with the tag you want.
 
-**1. Repositories and plugin resolution** in `settings.gradle.kts`. JitPack does not publish Gradle plugin markers, so the plugin id is mapped to its artifact:
+**1. Repositories and plugin resolution** in `settings.gradle.kts`. JitPack serves the plugin artifact under a different group from Gradle's default plugin marker coordinates, so the plugin id is mapped to its artifact:
 
 ```kotlin
 pluginManagement {
@@ -62,6 +62,8 @@ dependencies {
 ```
 
 Without the plugin, launch origins are always `INFERRED` and no `ActivityLaunchRequested` is emitted. The build fails with a clear message when the runtime library is not on the app's classpath. Apply the plugin to the application module only.
+
+See the [standalone JitPack consumer](samples/jitpack-consumer/) for a minimal Android app that uses the published plugin and runtime.
 
 ## Quick start
 
