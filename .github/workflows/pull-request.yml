@@ -1,0 +1,38 @@
+name: Pull request tests
+
+on:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    name: ${{ matrix.suite }}
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - suite: Core unit tests
+            command: ./gradlew :core:testDebugUnitTest
+          - suite: Gradle plugin tests
+            command: ./gradlew -p gradle-plugin test functionalTest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          cache-read-only: true
+      - name: Install Android SDK packages
+        run: |
+          # Ignore only the SIGPIPE from yes once sdkmanager has accepted the licenses.
+          (set +o pipefail; yes | sdkmanager --licenses)
+          sdkmanager --install 'platforms;android-37.2' 'build-tools;36.0.0'
+      - name: Run ${{ matrix.suite }}
+        run: ${{ matrix.command }}

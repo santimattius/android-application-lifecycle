@@ -197,7 +197,7 @@ The legacy `ApplicationLifecycle` and `ApplicationLifecycleObserver` classes, an
 | `gradle-plugin` | Gradle plugin, an included build (`activity-tracker-gradle-plugin` artifact) |
 | `app` | Demo application, with lifecycle recommendations and examples |
 
-Run the plugin tests with `./gradlew -p gradle-plugin test functionalTest` and the library unit tests with `./gradlew :core:testDebugUnitTest`.
+Pull requests run two independent checks: the plugin unit and functional tests (`./gradlew -p gradle-plugin test functionalTest`) and the core unit tests (`./gradlew :core:testDebugUnitTest`). Run the same commands locally to reproduce a CI failure.
 
 ## Related articles and examples
 
