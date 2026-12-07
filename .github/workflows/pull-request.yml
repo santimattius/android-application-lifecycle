@@ -29,10 +29,9 @@ jobs:
       - uses: gradle/actions/setup-gradle@v4
         with:
           cache-read-only: true
-      - name: Install Android SDK packages
-        run: |
-          # Ignore only the SIGPIPE from yes once sdkmanager has accepted the licenses.
-          (set +o pipefail; yes | sdkmanager --licenses)
-          sdkmanager --install 'platforms;android-37.2' 'build-tools;36.0.0'
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v3
+        with:
+          packages: 'platforms;android-37.2 build-tools;36.0.0'
       - name: Run ${{ matrix.suite }}
         run: ${{ matrix.command }}
