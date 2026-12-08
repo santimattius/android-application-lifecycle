@@ -156,6 +156,26 @@ When tracing is enabled, the tracker writes system trace sections (visible in Pe
 
 The main thread only snapshots small immutable values and enqueues them; the engine, the dispatcher and the listeners run on a background worker. `MainThreadCostTest` (androidTest of `:core`) measures this per call, on the main thread, against the real capture, pipeline, engine, trace planner and first frame observer. It is skipped unless `runBenchmarks=true` is passed, so the normal device test run stays fast.
 
+#### Physical device: Moto g05
+
+At baseline revision `85bee4e`, `MainThreadCostTest` ran with `runBenchmarks=true` on a Moto g05 (API 35, Android 15, build VVTAS35.51-158-2), using the same debug instrumentation APK for four local runs in off–on–on–off order. Each run covered five methods; `expectTrace` was asserted, with the `view` category and target package selected for on captures. AC power and 100% battery were reported; the battery sensor reported 29–32 °C. No phone settings were changed, and there was no CPU affinity or thermal control.
+
+The table gives microseconds as p50 / p95 / p99: each component is the median of the two run percentiles, not a pooled percentile. Timer overhead is included (timer floor p50: 0.46 us off, 0.31 us on). These are controlled capture costs from two runs per condition, not a generic device ranking.
+
+| Main-thread measurement | Trace off | Trace on |
+|---|---:|---:|
+| PostStarted | 42.12 / 82.62 / 145.81 | 85.85 / 250.04 / 435.27 |
+| All 19 callbacks, sum per lifecycle | 157.23 / 265.12 / 387.15 | 543.35 / 1296.58 / 2326.23 |
+| Launch hook, activity caller | 20.46 / 91.54 / 188.12 | 22.77 / 96.96 / 188.04 |
+| FrameMetrics registration | 42.46 / 91.08 / 184.54 | 43.85 / 107.08 / 1407.19 |
+| Enqueue to parked worker | 132.96 / 198.50 / 264.23 | 130.46 / 181.08 / 251.96 |
+
+FrameMetrics on-run p99 values ranged from 121.231 to 2693.153 us, so the tail has limited interpretability. The launch hook is a microbenchmark including a no-op original call, not end-to-end launch time. Both on captures had matched S/F `ActivityTracker.launch ActivityB` markers. Separately, the real `LaunchHooksDeviceTest` A→B passed and its trace recorded matched launch begin/end and an A→B transition marker; it was not a performance sample.
+
+Exact reports: [off-1](docs/benchmarks/moto-g05-api35/off-1.txt), [on-1](docs/benchmarks/moto-g05-api35/on-1.txt), [on-2](docs/benchmarks/moto-g05-api35/on-2.txt), [off-2](docs/benchmarks/moto-g05-api35/off-2.txt).
+
+#### Historical emulator measurements
+
 Measured on an API 35 arm64 emulator (Pixel 9 AVD), 3000 lifecycles, tracing off; each figure includes about 40-80 ns of timer overhead:
 
 | Call on the main thread | p50 | p95 | p99 | Allocation |
@@ -167,7 +187,7 @@ Measured on an API 35 arm64 emulator (Pixel 9 AVD), 3000 lifecycles, tracing off
 | First frame listener registration (FrameMetrics) | 6.8 us | 53 us | 287 us | - |
 | Enqueue to a parked worker (thread wake included) | 38 us | 48 us | 111 us | - |
 
-The slowest callback is `PostStarted`, which registers the first frame listener once per activity; a recording trace session roughly doubles the small callbacks (names are built only then) and stays below 7 us at p50. Run it with:
+`PostStarted` registers the first frame listener once per activity. Run the benchmark with:
 
 ```
 ./gradlew :core:connectedDebugAndroidTest \
