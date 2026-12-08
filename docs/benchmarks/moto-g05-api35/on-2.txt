@@ -1,0 +1,48 @@
+== enqueue trace=on: pipeline.submit(signal) on main, worker parked beforehand (0.3 ms gaps)
+submit to an idle worker: n=5000 p50=128231ns p95=168923ns p99=241847ns max=387385ns
+control, LockSupport.unpark of a parked plain thread (the wake alone): n=5000 p50=64308ns p95=83000ns p99=167000ns max=235077ns
+== launchHooks trace=on; hook time includes the no-op original call and two nanoTime reads
+main thread, no activity         hook: n=20000 p50=25461ns p95=91307ns p99=175000ns max=5193308ns
+                                 hook allocation: alloc=13,00 objs, 264,0 B per call
+                                 no-op original call alone (the floor): p50=693ns p99=3692ns
+main thread, caller activity     hook: n=20000 p50=22231ns p95=100077ns p99=209923ns max=5767616ns
+                                 hook allocation: alloc=13,00 objs, 264,0 B per call
+                                 no-op original call alone (the floor): p50=615ns p99=3385ns
+main thread, nested              inner hook (suppressed): n=20000 p50=4000ns p95=14769ns p99=36615ns max=12666462ns
+background thread                hook: n=20000 p50=10462ns p95=63769ns p99=180077ns max=14989462ns
+                                 hook allocation: alloc=14,00 objs, 288,0 B per call
+                                 no-op original call alone (the floor): p50=307ns p99=616ns
+main thread, not initialized     hook: n=20000 p50=615ns p95=1231ns p99=12077ns max=529231ns
+                                 hook allocation: alloc=3,00 objs, 48,0 B per call
+                                 no-op original call alone (the floor): p50=307ns p99=539ns
+== captureCallbacks trace=on sdk=35 device=moto g05
+timer floor (two nanoTime reads): n=20000 p50=308ns p95=692ns p99=846ns max=207384ns
+PreCreated         n=3000 p50=76000ns p95=193846ns p99=441307ns max=2685615ns alloc=21,00 objs, 536,0 B per call
+Created            n=3000 p50=14461ns p95=47308ns p99=95308ns max=263000ns alloc=3,00 objs, 1180,0 B per call
+PostCreated        n=3000 p50=18769ns p95=41616ns p99=112308ns max=1952923ns alloc=5,00 objs, 88,0 B per call
+PreStarted         n=3000 p50=19077ns p95=35077ns p99=94462ns max=189231ns alloc=1,00 objs, 16,0 B per call
+Started            n=3000 p50=4616ns p95=10077ns p99=32000ns max=106231ns alloc=0,00 objs, 0,0 B per call
+PostStarted        n=3000 p50=80308ns p95=243384ns p99=433539ns max=1945308ns alloc=17,01 objs, 567,6 B per call
+PreResumed         n=3000 p50=21230ns p95=52923ns p99=155462ns max=607923ns alloc=1,00 objs, 16,0 B per call
+Resumed            n=3000 p50=4923ns p95=10154ns p99=27769ns max=53230ns alloc=0,00 objs, 0,0 B per call
+PostResumed        n=3000 p50=22077ns p95=56538ns p99=138462ns max=371615ns alloc=5,00 objs, 96,0 B per call
+PrePaused          n=3000 p50=16384ns p95=32616ns p99=95692ns max=292615ns alloc=1,00 objs, 16,0 B per call
+Paused             n=3000 p50=4616ns p95=9846ns p99=23077ns max=98230ns alloc=0,00 objs, 0,0 B per call
+PostPaused         n=3000 p50=33539ns p95=73231ns p99=205462ns max=391307ns alloc=7,00 objs, 128,0 B per call
+SaveInstanceState  n=3000 p50=3615ns p95=6077ns p99=14769ns max=80000ns alloc=0,00 objs, 0,0 B per call
+PreStopped         n=3000 p50=18769ns p95=34154ns p99=82461ns max=2242693ns alloc=1,00 objs, 16,0 B per call
+Stopped            n=3000 p50=4308ns p95=8308ns p99=21231ns max=1010769ns alloc=0,00 objs, 0,0 B per call
+PostStopped        n=3000 p50=113308ns p95=216924ns p99=444000ns max=1265539ns alloc=13,00 objs, 416,0 B per call
+PreDestroyed       n=3000 p50=17616ns p95=35923ns p99=103385ns max=296231ns alloc=1,00 objs, 16,0 B per call
+Destroyed          n=3000 p50=4692ns p95=8923ns p99=24231ns max=121538ns alloc=0,00 objs, 0,0 B per call
+PostDestroyed      n=3000 p50=25539ns p95=63077ns p99=153539ns max=678153ns alloc=7,00 objs, 128,0 B per call
+whole 19 callback lifecycle (sum of its calls): n=3000 p50=512770ns p95=1123848ns p99=2628844ns max=5296308ns
+control (empty timed region between callbacks, the environment's noise): n=57000 p50=308ns p95=539ns p99=1000ns max=168923ns
+GC runs of the process during the 3000 timed lifecycles: 0
+peak worker queue seen while sampling: 552, engine errors: 0, events delivered: 38340
+== burst trace=on: 50000 cycles x 12 callbacks without yielding
+per call on main: n=600000 p50=11308ns p95=39923ns p99=77538ns max=12292231ns
+main loop took 8652 ms, queue peaked at 157 pending signals, worker needed 0 ms more to drain (drained=true), engine errors=0
+== firstFrameObserver trace=on: registration inside onStart, first call per activity
+FrameMetrics listener (API 26+): n=60 p50=43385ns p95=104615ns p99=2693153ns max=2693153ns
+OnDrawListener fallback (API 24-25 or frame thread not ready): n=60 p50=32615ns p95=85000ns p99=166846ns max=166846ns
