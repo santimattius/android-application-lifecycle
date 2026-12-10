@@ -54,7 +54,18 @@ sealed interface LifecycleEvent {
         val activity: ActivityRef,
         val intent: IntentSnapshot,
         val source: IntentSource,
-    ) : LifecycleEvent
+    ) : LifecycleEvent {
+        /** Shape-based hint, not a verified source; UNKNOWN means no supported shape matched. */
+        val launchSourceHint: IntentLaunchSourceHint
+            get() = when {
+                intent.action == "android.intent.action.MAIN" &&
+                    "android.intent.category.LAUNCHER" in intent.categories -> IntentLaunchSourceHint.LAUNCHER_LIKE
+                intent.action == "android.intent.action.VIEW" &&
+                    "android.intent.category.BROWSABLE" in intent.categories &&
+                    !intent.dataScheme.isNullOrBlank() -> IntentLaunchSourceHint.DEEP_LINK_LIKE
+                else -> IntentLaunchSourceHint.UNKNOWN
+            }
+    }
 
     /**
      * Application code asked to start an activity.

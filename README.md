@@ -132,6 +132,8 @@ Only the main variants of an application module are instrumented (not unit-test 
 
 ## Observability
 
+`IntentReceived.launchSourceHint` describes intent shape only, never a verified source. MAIN with LAUNCHER is `LAUNCHER_LIKE`; VIEW with BROWSABLE and a nonblank scheme is `DEEP_LINK_LIKE`. Everything else is `UNKNOWN`, including a plain explicit notification PendingIntent. `source` still describes delivery through creation or `onNewIntent`.
+
 ### Tracing
 
 When tracing is enabled, the tracker writes system trace sections (visible in Perfetto, measurable with Macrobenchmark `TraceSectionMetric`; they cost a flag read when no trace is recording):
