@@ -1,6 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
 
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+
     <application android:name="io.github.santimattius.app.lifecycle.core.testapp.TestApplication">
         <activity android:name="io.github.santimattius.app.lifecycle.core.testapp.ActivityA" android:exported="true" />
         <activity android:name="io.github.santimattius.app.lifecycle.core.testapp.ActivityB" android:exported="true" />
