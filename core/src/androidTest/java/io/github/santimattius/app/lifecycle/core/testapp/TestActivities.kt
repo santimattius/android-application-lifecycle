@@ -48,3 +48,12 @@ class TrampolineActivity : ComponentActivity() {
         finish()
     }
 }
+
+/** Hosts androidx fragments for the Fragment launch hook tests. */
+class FragmentHostActivity : androidx.fragment.app.FragmentActivity() {
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        setContentView(TextView(this).apply { text = javaClass.simpleName })
+    }
+}
