@@ -1,8 +1,21 @@
 package io.github.santimattius.app.lifecycle.core
 
+import android.Manifest
 import android.accessibilityservice.AccessibilityService
+import android.accessibilityservice.AccessibilityServiceInfo
+import android.app.Notification
+import android.app.NotificationChannel
+import android.app.NotificationManager
+import android.app.PendingIntent
+import android.app.UiAutomation
 import android.content.Intent
+import android.graphics.Rect
 import android.net.Uri
+import android.os.Build
+import android.os.SystemClock
+import android.view.InputDevice
+import android.view.MotionEvent
+import android.view.accessibility.AccessibilityNodeInfo
 import androidx.lifecycle.Lifecycle
 import androidx.test.core.app.ActivityScenario
 import androidx.test.core.app.ApplicationProvider
@@ -168,6 +181,127 @@ class ActivityTrackerDeviceTest {
             assertEquals(1, after.count { it is LifecycleEvent.AppBackgrounded })
             assertEquals(1, after.count { it is LifecycleEvent.AppForegrounded })
         }
+    }
+
+    @Test
+    fun notificationTapAfterBackgroundingReportsFirstFrameWithoutTransition() {
+        val instrumentation = InstrumentationRegistry.getInstrumentation()
+        val context = instrumentation.targetContext
+        val ui = instrumentation.uiAutomation
+        val notifications = context.getSystemService(NotificationManager::class.java)
+        val channelId = "activity-tracker-device-test"
+        val notificationId = 1
+        val title = "Open Activity B ${SystemClock.elapsedRealtime()}"
+        if (Build.VERSION.SDK_INT >= 33) {
+            ui.grantRuntimePermission(context.packageName, Manifest.permission.POST_NOTIFICATIONS)
+        }
+        assertTrue("Test app notifications are disabled", notifications.areNotificationsEnabled())
+        if (Build.VERSION.SDK_INT >= 26) {
+            notifications.createNotificationChannel(
+                NotificationChannel(channelId, "Activity Tracker device test", NotificationManager.IMPORTANCE_DEFAULT),
+            )
+        }
+        try {
+            ActivityScenario.launch(ActivityA::class.java).use {
+                recorder.awaitOrFail("A first frame") { it.firstFrames(aName).isNotEmpty() }
+                val beforeHome = recorder.all.size
+                assertTrue(ui.performGlobalAction(AccessibilityService.GLOBAL_ACTION_HOME))
+                recorder.awaitOrFail("background before notification tap", 15_000) { events ->
+                    events.drop(beforeHome).any { it is LifecycleEvent.AppBackgrounded }
+                }
+                val afterBackground = recorder.all.size
+                val launch = PendingIntent.getActivity(
+                    context, notificationId, Intent(context, ActivityB::class.java),
+                    PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
+                )
+                @Suppress("DEPRECATION")
+                val builder = if (Build.VERSION.SDK_INT >= 26) {
+                    Notification.Builder(context, channelId)
+                } else {
+                    Notification.Builder(context)
+                }
+                notifications.notify(
+                    notificationId,
+                    builder.setSmallIcon(android.R.drawable.ic_dialog_info)
+                        .setContentTitle(title)
+                        .setContentText("Activity Tracker notification launch test")
+                        .setContentIntent(launch)
+                        .setAutoCancel(true)
+                        .build(),
+                )
+                val postDeadline = SystemClock.uptimeMillis() + 5_000
+                while (notifications.activeNotifications.none { it.id == notificationId }) {
+                    if (SystemClock.uptimeMillis() >= postDeadline) {
+                        throw AssertionError("Notification was not posted for ${context.packageName}")
+                    }
+                    SystemClock.sleep(100)
+                }
+                // Use the same shell action as the emulator's notification-panel control.
+                ui.statusBar("expand-notifications")
+                ui.clickNotification(title)
+                recorder.awaitOrFail("B first frame from notification", 15_000) {
+                    it.drop(afterBackground).firstFrames(bName).isNotEmpty()
+                }
+                recorder.settle()
+                val events = recorder.all.drop(afterBackground)
+                assertNull("Unexpected transition: $events", events.transitionTo(bName))
+            }
+        } finally {
+            notifications.cancel(notificationId)
+            if (Build.VERSION.SDK_INT >= 26) notifications.deleteNotificationChannel(channelId)
+            ui.statusBar("collapse")
+        }
+    }
+
+    private fun UiAutomation.statusBar(action: String) {
+        android.os.ParcelFileDescriptor.AutoCloseInputStream(executeShellCommand("cmd statusbar $action"))
+            .bufferedReader().use { it.readText() }
+    }
+
+    private fun UiAutomation.clickNotification(title: String) {
+        val originalFlags = serviceInfo.flags
+        serviceInfo = serviceInfo.apply {
+            flags = flags or AccessibilityServiceInfo.FLAG_RETRIEVE_INTERACTIVE_WINDOWS
+        }
+        try {
+            val deadline = SystemClock.uptimeMillis() + 10_000
+            do {
+                val roots = windows.mapNotNull { it.root } + listOfNotNull(rootInActiveWindow)
+                val label = roots.asSequence()
+                    .filter { it.packageName?.toString() == "com.android.systemui" }
+                    .flatMap(::visibleNodes)
+                    .firstOrNull { it.text?.toString() == title }
+                if (label != null && tapLabel(label)) return
+                SystemClock.sleep(100)
+            } while (SystemClock.uptimeMillis() < deadline)
+            val roots = windows.mapNotNull { it.root }
+            throw AssertionError("Could not tap posted notification: $title; windows: ${roots.map { it.packageName }}")
+        } finally {
+            serviceInfo = serviceInfo.apply { flags = originalFlags }
+        }
+    }
+
+    private fun visibleNodes(node: AccessibilityNodeInfo): Sequence<AccessibilityNodeInfo> = sequence {
+        if (node.isVisibleToUser) yield(node)
+        for (index in 0 until node.childCount) node.getChild(index)?.let { yieldAll(visibleNodes(it)) }
+    }
+
+    private fun UiAutomation.tapLabel(label: AccessibilityNodeInfo): Boolean {
+        val bounds = Rect().also(label::getBoundsInScreen)
+        if (bounds.isEmpty) return false
+        val downTime = SystemClock.uptimeMillis()
+        for (action in listOf(MotionEvent.ACTION_DOWN, MotionEvent.ACTION_UP)) {
+            val event = MotionEvent.obtain(
+                downTime, SystemClock.uptimeMillis(), action,
+                bounds.exactCenterX(), bounds.exactCenterY(), 0,
+            ).apply { source = InputDevice.SOURCE_TOUCHSCREEN }
+            try {
+                assertTrue("Could not inject notification tap action $action", injectInputEvent(event, true))
+            } finally {
+                event.recycle()
+            }
+        }
+        return true
     }
 
     /**
