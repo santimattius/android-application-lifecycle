@@ -27,6 +27,12 @@ public class ActivityCaller extends Activity {
         return false;
     }
 
+    @SuppressWarnings("deprecation")
+    public void fromChild(Activity child, Intent i, int rc) { startActivityFromChild(child, i, rc); }
+
+    @SuppressWarnings("deprecation")
+    public void fromFragment(android.app.Fragment f, Intent i, int rc) { startActivityFromFragment(f, i, rc); }
+
     public Runnable lambda(Intent i) {
         return () -> startActivity(i);
     }

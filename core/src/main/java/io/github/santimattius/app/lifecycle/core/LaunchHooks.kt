@@ -23,11 +23,12 @@ import io.github.santimattius.app.lifecycle.core.launch.LaunchRuntime
  * `LaunchReporter`). Only the outermost hook call of a thread reports.
  *
  * Accepted limits: Kotlin's non-null parameter assertions throw a hook-originated NPE for null
- * arguments. `startActivityFromChild`, `startIntentSenderFromChild`, `startActivityFromFragment`
- * and the framework `android.app.Fragment` are not hooked; they are covered indirectly when their
- * underlying call goes through a hooked method. Off-main callers have no caller instance id. Each
- * hook allocates a few small objects per call on the calling thread. `IntentSender` launches are described by their fill in intent (an empty snapshot when
- * null), since the sender's own intent is opaque.
+ * arguments. Off-main callers have no caller instance id. Each hook allocates a few small objects
+ * per call on the calling thread. `IntentSender` launches are described by their fill in intent (an
+ * empty snapshot when null), since the sender's own intent is opaque. The deprecated
+ * `startActivityFromChild`, `startIntentSenderFromChild` and `startActivityFromFragment` are hooked
+ * with the host `Activity` (the method's receiver) as the caller; the framework `android.app.Fragment`
+ * is handled by `FrameworkFragmentLaunchHooks`.
  *
  * JVM descriptors (S = Ljava/lang/String;, the last two parameters are callerClass, callerMethod):
  *
@@ -48,9 +49,16 @@ import io.github.santimattius.app.lifecycle.core.launch.LaunchRuntime
  *   startNextMatchingActivity(Activity, Intent, Bundle, S, S)Z
  *   startIntentSenderForResult(Activity, IntentSender, I, Intent, I, I, I, S, S)V
  *   startIntentSenderForResult(Activity, IntentSender, I, Intent, I, I, I, Bundle, S, S)V
+ *   startActivityFromChild(Activity, Activity, Intent, I, S, S)V
+ *   startActivityFromChild(Activity, Activity, Intent, I, Bundle, S, S)V
+ *   startIntentSenderFromChild(Activity, Activity, IntentSender, I, Intent, I, I, I, S, S)V
+ *   startIntentSenderFromChild(Activity, Activity, IntentSender, I, Intent, I, I, I, Bundle, S, S)V
+ *   startActivityFromFragment(Activity, android.app.Fragment, Intent, I, S, S)V
+ *   startActivityFromFragment(Activity, android.app.Fragment, Intent, I, Bundle, S, S)V
  *
  * Types are written by simple name here; the exact descriptors are in `LaunchHookContract` (tests).
- * Fragment receivers are handled by `FragmentLaunchHooks`.
+ * Fragment receivers are handled by `FragmentLaunchHooks` (androidx) and `FrameworkFragmentLaunchHooks`
+ * (`android.app.Fragment`).
  */
 
 // region Context
@@ -245,5 +253,110 @@ internal fun startIntentSenderForResult(
         intent, requestCode, fillInIntent, flagsMask, flagsValues, extraFlags, options,
     )
 }
+
+// endregion
+
+// region Deprecated Activity launch methods
+
+@Suppress("DEPRECATION")
+internal fun startActivityFromChild(
+    activity: Activity,
+    child: Activity,
+    intent: Intent,
+    requestCode: Int,
+    callerClass: String,
+    callerMethod: String,
+) = LaunchRuntime.reporter.track(
+    callerClass, callerMethod,
+    { LaunchRuntime.callerIdOf(activity) },
+    { LaunchRuntime.snapshots(intent) },
+) { activity.startActivityFromChild(child, intent, requestCode) }
+
+@Suppress("DEPRECATION")
+internal fun startActivityFromChild(
+    activity: Activity,
+    child: Activity,
+    intent: Intent,
+    requestCode: Int,
+    options: Bundle?,
+    callerClass: String,
+    callerMethod: String,
+) = LaunchRuntime.reporter.track(
+    callerClass, callerMethod,
+    { LaunchRuntime.callerIdOf(activity) },
+    { LaunchRuntime.snapshots(intent) },
+) { activity.startActivityFromChild(child, intent, requestCode, options) }
+
+@Suppress("DEPRECATION")
+internal fun startIntentSenderFromChild(
+    activity: Activity,
+    child: Activity,
+    intent: IntentSender,
+    requestCode: Int,
+    fillInIntent: Intent?,
+    flagsMask: Int,
+    flagsValues: Int,
+    extraFlags: Int,
+    callerClass: String,
+    callerMethod: String,
+) = LaunchRuntime.reporter.track(
+    callerClass, callerMethod,
+    { LaunchRuntime.callerIdOf(activity) },
+    { LaunchRuntime.senderSnapshots(fillInIntent) },
+) {
+    activity.startIntentSenderFromChild(child, intent, requestCode, fillInIntent, flagsMask, flagsValues, extraFlags)
+}
+
+@Suppress("DEPRECATION")
+internal fun startIntentSenderFromChild(
+    activity: Activity,
+    child: Activity,
+    intent: IntentSender,
+    requestCode: Int,
+    fillInIntent: Intent?,
+    flagsMask: Int,
+    flagsValues: Int,
+    extraFlags: Int,
+    options: Bundle?,
+    callerClass: String,
+    callerMethod: String,
+) = LaunchRuntime.reporter.track(
+    callerClass, callerMethod,
+    { LaunchRuntime.callerIdOf(activity) },
+    { LaunchRuntime.senderSnapshots(fillInIntent) },
+) {
+    activity.startIntentSenderFromChild(
+        child, intent, requestCode, fillInIntent, flagsMask, flagsValues, extraFlags, options,
+    )
+}
+
+@Suppress("DEPRECATION")
+internal fun startActivityFromFragment(
+    activity: Activity,
+    fragment: android.app.Fragment,
+    intent: Intent,
+    requestCode: Int,
+    callerClass: String,
+    callerMethod: String,
+) = LaunchRuntime.reporter.track(
+    callerClass, callerMethod,
+    { LaunchRuntime.callerIdOf(activity) },
+    { LaunchRuntime.snapshots(intent) },
+) { activity.startActivityFromFragment(fragment, intent, requestCode) }
+
+@Suppress("DEPRECATION")
+internal fun startActivityFromFragment(
+    activity: Activity,
+    fragment: android.app.Fragment,
+    intent: Intent,
+    requestCode: Int,
+    options: Bundle?,
+    callerClass: String,
+    callerMethod: String,
+) = LaunchRuntime.reporter.track(
+    callerClass, callerMethod,
+    { LaunchRuntime.callerIdOf(activity) },
+    { LaunchRuntime.snapshots(intent) },
+) { activity.startActivityFromFragment(fragment, intent, requestCode, options) }
 
 // endregion

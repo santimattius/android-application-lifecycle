@@ -7,6 +7,8 @@
         <activity android:name="io.github.santimattius.app.lifecycle.core.testapp.ActivityA" android:exported="true" />
         <activity android:name="io.github.santimattius.app.lifecycle.core.testapp.ActivityB" android:exported="true" />
         <activity android:name="io.github.santimattius.app.lifecycle.core.testapp.FragmentHostActivity" android:exported="true" />
+        <activity android:name="io.github.santimattius.app.lifecycle.core.testapp.GroupHostActivity" android:exported="true" />
+        <activity android:name="io.github.santimattius.app.lifecycle.core.testapp.FrameworkFragmentHostActivity" android:exported="true" />
         <activity android:name="io.github.santimattius.app.lifecycle.core.testapp.ProbeActivity" android:exported="true" />
         <activity android:name="io.github.santimattius.app.lifecycle.core.testapp.TrampolineActivity" android:exported="true" />
         <activity

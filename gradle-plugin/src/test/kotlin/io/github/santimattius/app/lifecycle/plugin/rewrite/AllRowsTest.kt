@@ -29,6 +29,7 @@ class AllRowsTest {
     private fun subtypeOwner(rule: HookRule) = when (rule.receiverOwner) {
         "android/content/Context" -> "android/app/Activity"
         "android/app/Activity" -> "fixtures/ActivityCaller"
+        "android/app/Fragment" -> "fixtures/FrameworkFragmentCaller"
         else -> "fixtures/FragmentCaller"
     }
 
@@ -62,6 +63,8 @@ class AllRowsTest {
         "Landroid/content/Intent;" -> Intent().also { it.result = true }
         "[Landroid/content/Intent;" -> arrayOf(Intent())
         "Landroid/content/IntentSender;" -> IntentSender()
+        "Landroid/app/Activity;" -> Activity()
+        "Landroid/app/Fragment;" -> android.app.Fragment()
         else -> null
     }
 
@@ -69,6 +72,8 @@ class AllRowsTest {
         "android/content/Context" -> Context()
         "android/app/Activity" -> Activity()
         "androidx/fragment/app/Fragment" -> Fragment()
+        "android/app/Fragment" -> android.app.Fragment()
+        "fixtures/FrameworkFragmentCaller" -> fixtures.FrameworkFragmentCaller()
         "fixtures/ActivityCaller" -> fixtures.ActivityCaller()
         else -> fixtures.FragmentCaller()
     }
@@ -102,6 +107,6 @@ class AllRowsTest {
                 assertEquals(key, before.getValue(key) + 2, after.getValue(key))
             }
         }
-        assertTrue(table.rules.size == 19)
+        assertTrue(table.rules.size == 30)
     }
 }

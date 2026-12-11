@@ -15,6 +15,8 @@ object LaunchHookContract {
     const val CONTEXT_ACTIVITY_CLASS = "io.github.santimattius.app.lifecycle.core.LaunchHooks"
     const val FRAGMENT_CLASS = "io.github.santimattius.app.lifecycle.core.FragmentLaunchHooks"
 
+    const val FRAMEWORK_FRAGMENT_CLASS = "io.github.santimattius.app.lifecycle.core.FrameworkFragmentLaunchHooks"
+
     val TABLE_FILE = File(
         "../gradle-plugin/src/main/resources/io/github/santimattius/app/lifecycle/plugin/launch-hooks.txt",
     )
@@ -40,4 +42,6 @@ object LaunchHookContract {
     val contextAndActivity: List<Hook> get() = hooks.filter { it.owner == CONTEXT_ACTIVITY_CLASS }
 
     val fragment: List<Hook> get() = hooks.filter { it.owner == FRAGMENT_CLASS }
+
+    val frameworkFragment: List<Hook> get() = hooks.filter { it.owner == FRAMEWORK_FRAGMENT_CLASS }
 }
