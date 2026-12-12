@@ -170,6 +170,36 @@ class LaunchRewriterTest {
     }
 
     @Test
+    fun frameworkFragmentSubclassUsesTheFrameworkFragmentHooks() {
+        val e = env("fixtures.FrameworkFragmentCaller")
+        val target = e.create("fixtures.FrameworkFragmentCaller")
+        e.call(target, "go", intent())
+        e.call(target, "forResult", intent(), 3)
+        assertEquals(
+            listOf(
+                "hook:startActivity/4@fixtures.FrameworkFragmentCaller#go", "orig:startActivity/1",
+                "hook:startActivityForResult/5@fixtures.FrameworkFragmentCaller#forResult", "orig:startActivityForResult/2",
+            ),
+            events,
+        )
+    }
+
+    @Test
+    fun activitySubclassUsesTheFromChildAndFromFragmentHooks() {
+        val e = env("fixtures.ActivityCaller")
+        val target = e.create("fixtures.ActivityCaller")
+        e.call(target, "fromChild", android.app.Activity(), intent(), 3)
+        e.call(target, "fromFragment", android.app.Fragment(), intent(), 4)
+        assertEquals(
+            listOf(
+                "hook:startActivityFromChild/6@fixtures.ActivityCaller#fromChild", "orig:startActivityFromChild/3",
+                "hook:startActivityFromFragment/6@fixtures.ActivityCaller#fromFragment", "orig:startActivityFromFragment/3",
+            ),
+            events,
+        )
+    }
+
+    @Test
     fun superCallInAnOverrideIsUntouchedAndNotReportedTwice() {
         val e = env("fixtures.OverridingActivity")
         e.call(e.create("fixtures.OverridingActivity"), "go", intent())
@@ -244,7 +274,7 @@ class LaunchRewriterTest {
     @Test
     fun rewrittenFixturesPassStaticVerification() {
         val names = listOf(
-            "fixtures.ActivityCaller", "fixtures.ContextCaller", "fixtures.FragmentCaller",
+            "fixtures.ActivityCaller", "fixtures.ContextCaller", "fixtures.FragmentCaller", "fixtures.FrameworkFragmentCaller",
             "fixtures.OverridingActivity", "fixtures.Unrelated", "fixtures.StaticCaller",
         )
         val e = env(*names.toTypedArray())

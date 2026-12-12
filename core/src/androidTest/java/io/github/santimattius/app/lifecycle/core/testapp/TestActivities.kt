@@ -57,3 +57,23 @@ class FragmentHostActivity : androidx.fragment.app.FragmentActivity() {
         setContentView(TextView(this).apply { text = javaClass.simpleName })
     }
 }
+
+/** Deprecated [android.app.ActivityGroup] host for the `startActivityFromChild` hook tests. */
+@Suppress("DEPRECATION")
+class GroupHostActivity : android.app.ActivityGroup() {
+
+    @Suppress("OVERRIDE_DEPRECATION")
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        setContentView(TextView(this).apply { text = javaClass.simpleName })
+    }
+}
+
+/** Hosts framework (`android.app`) fragments for the framework Fragment launch hook tests. */
+class FrameworkFragmentHostActivity : android.app.Activity() {
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        setContentView(TextView(this).apply { text = javaClass.simpleName })
+    }
+}

@@ -111,4 +111,41 @@ class ActivityTrackerFunctionalTest {
         assertFalse(result.output, Regex("\\d+ problems? w(as|ere) found").containsMatchIn(result.output))
         assertNull("the transform must not run", result.outcome(DEBUG_TASK))
     }
+
+    private fun hookCalls(simpleName: String, vararg hookOwnerAndName: Pair<String, String>) {
+        val file = transformed("debug", simpleName, "com.fixture.app")
+        assertTrue("$file must exist", file.isFile)
+        val calls = callsIn(file)
+        val prefix = "io/github/santimattius/app/lifecycle/core/"
+        for ((owner, name) in hookOwnerAndName) {
+            assertTrue(
+                "$prefix$owner.$name missing in $calls",
+                calls.any { it.opcode == org.objectweb.asm.Opcodes.INVOKESTATIC && it.owner == prefix + owner && it.name == name },
+            )
+            assertFalse(
+                "original $name still present in $calls",
+                calls.any { it.opcode == org.objectweb.asm.Opcodes.INVOKEVIRTUAL && it.name == name },
+            )
+        }
+    }
+
+    /** The deprecated Activity methods and framework Fragment calls are rewritten in a real build. Relies on t1. */
+    @Test
+    fun t5_legacyActivityAndFrameworkFragmentCallsAreRewritten() {
+        val result = project.build("assembleDebug")
+        assertTrue(result.output, result.outcome(DEBUG_TASK) in setOf(TaskOutcome.SUCCESS, TaskOutcome.UP_TO_DATE, TaskOutcome.FROM_CACHE))
+
+        hookCalls(
+            "LegacyLaunchers\$Host",
+            "LaunchHooks" to "startActivityFromChild",
+            "LaunchHooks" to "startIntentSenderFromChild",
+            "LaunchHooks" to "startActivityFromFragment",
+        )
+        hookCalls(
+            "LegacyLaunchers\$LegacyFragment",
+            "FrameworkFragmentLaunchHooks" to "startActivity",
+            "FrameworkFragmentLaunchHooks" to "startActivityForResult",
+            "FrameworkFragmentLaunchHooks" to "startIntentSenderForResult",
+        )
+    }
 }

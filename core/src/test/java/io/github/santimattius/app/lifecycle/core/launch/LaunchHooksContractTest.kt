@@ -47,10 +47,11 @@ class LaunchHooksContractTest {
     }
 
     @Test
-    fun tableCoversTheDocumentedNineteenHooksAndOnlyThoseHookClasses() {
-        assertEquals(14, LaunchHookContract.contextAndActivity.size)
+    fun tableCoversTheDocumentedThirtyHooksAndOnlyThoseHookClasses() {
+        assertEquals(20, LaunchHookContract.contextAndActivity.size)
         assertEquals(5, LaunchHookContract.fragment.size)
-        assertEquals(19, LaunchHookContract.hooks.size)
+        assertEquals(5, LaunchHookContract.frameworkFragment.size)
+        assertEquals(30, LaunchHookContract.hooks.size)
     }
 
     @Test
@@ -63,5 +64,11 @@ class LaunchHooksContractTest {
     fun fragmentHooksArePublicStaticWithTheDocumentedDescriptors() {
         assertHooksExist(LaunchHookContract.fragment)
         assertNoExtraHooks(LaunchHookContract.FRAGMENT_CLASS, LaunchHookContract.fragment)
+    }
+
+    @Test
+    fun frameworkFragmentHooksArePublicStaticWithTheDocumentedDescriptors() {
+        assertHooksExist(LaunchHookContract.frameworkFragment)
+        assertNoExtraHooks(LaunchHookContract.FRAMEWORK_FRAGMENT_CLASS, LaunchHookContract.frameworkFragment)
     }
 }

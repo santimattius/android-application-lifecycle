@@ -32,4 +32,14 @@ public class Activity extends ContextWrapper {
     public void startIntentSenderForResult(IntentSender s, int rc, Intent f, int a, int b, int c, Bundle o) {
         Recorder.orig("startIntentSenderForResult/7", f);
     }
+    public void startActivityFromChild(Activity c, Intent i, int rc) { Recorder.orig("startActivityFromChild/3", i); }
+    public void startActivityFromChild(Activity c, Intent i, int rc, Bundle b) { Recorder.orig("startActivityFromChild/4", i); }
+    public void startIntentSenderFromChild(Activity c, IntentSender s, int rc, Intent f, int a, int b, int d) {
+        Recorder.orig("startIntentSenderFromChild/7", f);
+    }
+    public void startIntentSenderFromChild(Activity c, IntentSender s, int rc, Intent f, int a, int b, int d, Bundle o) {
+        Recorder.orig("startIntentSenderFromChild/8", f);
+    }
+    public void startActivityFromFragment(Fragment fr, Intent i, int rc) { Recorder.orig("startActivityFromFragment/3", i); }
+    public void startActivityFromFragment(Fragment fr, Intent i, int rc, Bundle b) { Recorder.orig("startActivityFromFragment/4", i); }
 }

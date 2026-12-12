@@ -8,12 +8,13 @@ import org.junit.Test
 class HookTableTest {
 
     @Test
-    fun defaultTableHasNineteenRulesGroupedByReceiverKind() {
+    fun defaultTableHasThirtyRulesGroupedByReceiverKind() {
         val rules = HookTable.default().rules
-        assertEquals(19, rules.size)
+        assertEquals(30, rules.size)
         assertEquals(6, rules.count { it.receiverOwner == "android/content/Context" })
-        assertEquals(8, rules.count { it.receiverOwner == "android/app/Activity" })
+        assertEquals(14, rules.count { it.receiverOwner == "android/app/Activity" })
         assertEquals(5, rules.count { it.receiverOwner == "androidx/fragment/app/Fragment" })
+        assertEquals(5, rules.count { it.receiverOwner == "android/app/Fragment" })
     }
 
     @Test
@@ -53,7 +54,7 @@ class HookTableTest {
     fun findsCandidatesByMethodNameAndDescriptor() {
         val table = HookTable.default()
         val owners = table.candidates("startActivity", "(Landroid/content/Intent;)V").map { it.receiverOwner }
-        assertEquals(listOf("android/content/Context", "androidx/fragment/app/Fragment"), owners)
+        assertEquals(listOf("android/content/Context", "androidx/fragment/app/Fragment", "android/app/Fragment"), owners)
         assertTrue(table.candidates("startActivity", "(Ljava/lang/String;)V").isEmpty())
     }
 
