@@ -61,7 +61,7 @@ dependencies {
 }
 ```
 
-Without the plugin, launch origins are always `INFERRED` and no `ActivityLaunchRequested` is emitted. The build fails with a clear message when the runtime library is not on the app's classpath. Apply the plugin to the application module only.
+Without the plugin, launch origins are always `INFERRED` and no `ActivityLaunchRequested` is emitted. The build fails with a clear message when the runtime library is not on the app's classpath, or when it lacks a launch hook the plugin rewrites calls to (for example a `core` older than the plugin). Use the same `<tag>` for the plugin and `core`. Apply the plugin to the application module only.
 
 See the [standalone JitPack consumer](samples/jitpack-consumer/) for a minimal Android app that uses the published plugin and runtime.
 
@@ -202,7 +202,8 @@ The results go to logcat (tag `MainThreadCost`) and to `main-thread-cost-trace-<
 
 ## Limitations
 
-- Launch detection is best effort. Calls that the plugin does not rewrite are not seen: method references to `startActivity`, reflection, `PendingIntent.send` and launches from outside the app. androidx `Fragment` launches are rewritten, but the legacy `Activity` methods (`startActivityFromChild`, `startIntentSenderFromChild`, `startActivityFromFragment`) and framework `android.app.Fragment` are not hooked yet.
+- Launch detection is best effort. Calls that the plugin does not rewrite are not seen: method references to `startActivity`, `super` calls, reflection and launches from outside the app. The plugin rewrites `Context` and `Activity` launch methods (including `startActivityFromChild`, `startIntentSenderFromChild` and `startActivityFromFragment`), androidx `Fragment` and framework `android.app.Fragment` launches, and `PendingIntent.send`.
+- `PendingIntent.send` is reported only on API 31+ when `PendingIntent.isActivity()` is true; on API 24–30, and for broadcast or service `PendingIntent`s, nothing is reported. The destination is unknown at the call site, so the snapshot holds only the fill-in intent, if any. `send` returns before the activity starts, so `callDurationNanos` covers only the dispatch, and a launch the system blocks (for example a background activity start) is still reported and never retracted.
 - On API 25–27 and API 35 emulators, tapping a notification that directly opens an activity after the app has moved to the background emitted `FirstFrameDrawn` for the destination but no `TransitionCompleted`.
 - Caller class and method names in `ActivityLaunchRequested` are baked at build time, before R8. They keep the pre-obfuscation names (retracing with `mapping.txt` is not needed for them, but they may not match names in later stack traces). `ActivityRef.className` is the runtime class name, so it is obfuscated for classes R8 renames; activities declared in the manifest keep their names.
 - A launch made from a background thread is reported before it is performed (`callDurationNanos` is -1) and the origin of its transition is `INFERRED` from the lifecycle, not `INSTRUMENTED`.
