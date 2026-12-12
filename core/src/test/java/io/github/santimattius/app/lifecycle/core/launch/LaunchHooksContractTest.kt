@@ -47,11 +47,12 @@ class LaunchHooksContractTest {
     }
 
     @Test
-    fun tableCoversTheDocumentedThirtyHooksAndOnlyThoseHookClasses() {
+    fun tableCoversTheDocumentedThirtyEightHooksAndOnlyThoseHookClasses() {
         assertEquals(20, LaunchHookContract.contextAndActivity.size)
         assertEquals(5, LaunchHookContract.fragment.size)
         assertEquals(5, LaunchHookContract.frameworkFragment.size)
-        assertEquals(30, LaunchHookContract.hooks.size)
+        assertEquals(8, LaunchHookContract.pendingIntent.size)
+        assertEquals(38, LaunchHookContract.hooks.size)
     }
 
     @Test
@@ -70,5 +71,11 @@ class LaunchHooksContractTest {
     fun frameworkFragmentHooksArePublicStaticWithTheDocumentedDescriptors() {
         assertHooksExist(LaunchHookContract.frameworkFragment)
         assertNoExtraHooks(LaunchHookContract.FRAMEWORK_FRAGMENT_CLASS, LaunchHookContract.frameworkFragment)
+    }
+
+    @Test
+    fun pendingIntentHooksArePublicStaticWithTheDocumentedDescriptors() {
+        assertHooksExist(LaunchHookContract.pendingIntent)
+        assertNoExtraHooks(LaunchHookContract.PENDING_INTENT_CLASS, LaunchHookContract.pendingIntent)
     }
 }

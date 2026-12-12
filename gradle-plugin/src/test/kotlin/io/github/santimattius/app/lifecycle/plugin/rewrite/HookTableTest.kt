@@ -8,13 +8,14 @@ import org.junit.Test
 class HookTableTest {
 
     @Test
-    fun defaultTableHasThirtyRulesGroupedByReceiverKind() {
+    fun defaultTableHasThirtyEightRulesGroupedByReceiverKind() {
         val rules = HookTable.default().rules
-        assertEquals(30, rules.size)
+        assertEquals(38, rules.size)
         assertEquals(6, rules.count { it.receiverOwner == "android/content/Context" })
         assertEquals(14, rules.count { it.receiverOwner == "android/app/Activity" })
         assertEquals(5, rules.count { it.receiverOwner == "androidx/fragment/app/Fragment" })
         assertEquals(5, rules.count { it.receiverOwner == "android/app/Fragment" })
+        assertEquals(8, rules.count { it.receiverOwner == "android/app/PendingIntent" })
     }
 
     @Test

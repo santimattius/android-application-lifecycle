@@ -17,6 +17,8 @@ object LaunchHookContract {
 
     const val FRAMEWORK_FRAGMENT_CLASS = "io.github.santimattius.app.lifecycle.core.FrameworkFragmentLaunchHooks"
 
+    const val PENDING_INTENT_CLASS = "io.github.santimattius.app.lifecycle.core.PendingIntentLaunchHooks"
+
     val TABLE_FILE = File(
         "../gradle-plugin/src/main/resources/io/github/santimattius/app/lifecycle/plugin/launch-hooks.txt",
     )
@@ -44,4 +46,6 @@ object LaunchHookContract {
     val fragment: List<Hook> get() = hooks.filter { it.owner == FRAGMENT_CLASS }
 
     val frameworkFragment: List<Hook> get() = hooks.filter { it.owner == FRAMEWORK_FRAGMENT_CLASS }
+
+    val pendingIntent: List<Hook> get() = hooks.filter { it.owner == PENDING_INTENT_CLASS }
 }
