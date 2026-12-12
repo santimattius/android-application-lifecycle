@@ -160,4 +160,29 @@ class ActivityTrackerFunctionalTest {
             .count { it.opcode == org.objectweb.asm.Opcodes.INVOKESTATIC && it.owner.endsWith("/PendingIntentLaunchHooks") && it.name == "send" }
         assertEquals(3, sends)
     }
+
+    /**
+     * Version skew: a `core` that lacks one hook method fails the build before the transform, naming the
+     * method and the fix. Runs last (name order) and restores the stub, so it leaves the shared project intact.
+     */
+    @Test
+    fun t7_missingHookMethodFailsFast() {
+        val stub = project.dir.resolve("hooks/src/main/java/io/github/santimattius/app/lifecycle/core/PendingIntentLaunchHooks.java")
+        val original = stub.readText()
+        val dropped = original.lines().filter { "send(android.app.PendingIntent p0, java.lang.String p1, java.lang.String p2)" in it }
+        assertEquals(1, dropped.size)
+        try {
+            stub.writeText(original.lines().filterNot { it in dropped }.joinToString("\n"))
+            val result = project.buildAndFail("assembleDebug", "--configuration-cache")
+
+            assertEquals(TaskOutcome.FAILED, result.outcome(":app:checkDebugActivityTrackerHooks"))
+            assertTrue(result.output, "PendingIntentLaunchHooks.send (Landroid/app/PendingIntent;Ljava/lang/String;Ljava/lang/String;)V" in result.output)
+            assertTrue(result.output, "plugin and :core versions must match" in result.output)
+            assertTrue(result.output, "same version (tag)" in result.output)
+            assertFalse(result.output, "Task.project" in result.output)
+            assertNull("the transform must not run", result.outcome(DEBUG_TASK))
+        } finally {
+            stub.writeText(original)
+        }
+    }
 }

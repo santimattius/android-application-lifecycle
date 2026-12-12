@@ -9,7 +9,11 @@ import org.gradle.api.tasks.Classpath
 import org.gradle.api.tasks.Input
 import org.gradle.api.tasks.OutputFile
 import org.gradle.api.tasks.TaskAction
+import io.github.santimattius.app.lifecycle.plugin.rewrite.HookRule
+import io.github.santimattius.app.lifecycle.plugin.rewrite.HookTable
 import org.gradle.work.DisableCachingByDefault
+import org.objectweb.asm.ClassReader
+import org.objectweb.asm.Opcodes
 import java.io.File
 import java.util.zip.ZipFile
 import java.util.zip.ZipInputStream
@@ -34,6 +38,10 @@ abstract class CheckLaunchHooksTask : DefaultTask() {
     @get:Input
     abstract val projectPath: Property<String>
 
+    /** Fingerprint of the bundled rewrite table, so a different table never reuses a previous result. */
+    @get:Input
+    abstract val hookTableFingerprint: Property<String>
+
     /** Written on success so the task is up to date until the classpath changes. */
     @get:OutputFile
     abstract val marker: RegularFileProperty
@@ -47,6 +55,10 @@ abstract class CheckLaunchHooksTask : DefaultTask() {
                     "classpath. Add the :core dependency (implementation(project(\":core\")) or its published " +
                     "artifact) to this module, or disable the rewrite with activityTracker { enabled.set(false) }.",
             )
+        }
+        val missing = missingHooks(runtimeClasspath.files, HookTable.default().rules)
+        if (!missing.isEmpty()) {
+            throw GradleException(missing.message(projectPath.get()))
         }
         marker.get().asFile.apply { parentFile.mkdirs() }.writeText("ok\n")
     }
@@ -75,4 +87,85 @@ private fun ZipInputStream.hasEntry(name: String): Boolean {
         val entry = nextEntry ?: return false
         if (entry.name == name) return true
     }
+}
+
+/** Hook classes and `name+descriptor` methods that rows of the rewrite table need but the classpath lacks. */
+internal class MissingHooks(
+    /** Dotted names of required hook classes that no jar of the classpath contains. */
+    val classes: List<String>,
+    /** `Class.method descriptor` of required hook methods missing from a class that is present. */
+    val methods: List<String>,
+) {
+    fun isEmpty(): Boolean = classes.isEmpty() && methods.isEmpty()
+
+    fun message(projectPath: String): String = buildString {
+        append("Launch tracking is enabled for $projectPath but the :core runtime on its classpath is missing ")
+        append("hooks that this plugin version rewrites calls to, so the app would crash at run time with ")
+        append("NoClassDefFoundError or NoSuchMethodError. The plugin and :core versions must match.")
+        if (classes.isNotEmpty()) append("\nMissing hook classes:").also { classes.forEach { append("\n  - $it") } }
+        if (methods.isNotEmpty()) append("\nMissing hook methods:").also { methods.forEach { append("\n  - $it") } }
+        append("\nFix: use the same version (tag) for the io.github.santimattius.activity-tracker plugin and the ")
+        append(":core dependency, or disable the rewrite with activityTracker { enabled.set(false) }.")
+    }
+}
+
+/**
+ * Compares every hook (class, method, descriptor, public static) the [rules] rewrite to against the
+ * classes found on [files], reading class bytes with ASM and never loading them. Like the runtime,
+ * the first class with a given name on the classpath wins. Every row is required, not only those the
+ * app's code could trigger: `:core` ships all hook classes together, so a partial match means skew.
+ */
+internal fun missingHooks(files: Collection<File>, rules: List<HookRule>): MissingHooks {
+    val required = rules.groupBy({ it.hookOwner }, { it.hookMethod + it.hookDescriptor })
+    val found = HashMap<String, Set<String>>()
+    for (file in files) {
+        if (!file.isFile || found.size == required.size) continue
+        try {
+            ZipFile(file).use { zip ->
+                zip.entries().asSequence().filter { !it.isDirectory }.forEach { entry ->
+                    val owner = entry.name.removeSuffix(".class")
+                    if (entry.name.endsWith(".class") && owner in required && owner !in found) {
+                        found[owner] = zip.getInputStream(entry).use { staticMethods(it.readBytes()) }
+                    }
+                }
+                zip.getEntry("classes.jar")?.let { nested ->
+                    ZipInputStream(zip.getInputStream(nested)).use { inner ->
+                        while (true) {
+                            val entry = inner.nextEntry ?: break
+                            val owner = entry.name.removeSuffix(".class")
+                            if (entry.name.endsWith(".class") && owner in required && owner !in found) {
+                                found[owner] = staticMethods(inner.readBytes())
+                            }
+                        }
+                    }
+                }
+            }
+        } catch (e: java.util.zip.ZipException) {
+            // Not a zip: ignored, as in classpathHasHooks.
+        }
+    }
+    val classes = required.keys.filter { it !in found }.map { it.replace('/', '.') }
+    val methods = required.flatMap { (owner, wanted) ->
+        val present = found[owner] ?: return@flatMap emptyList()
+        wanted.filter { it !in present }.distinct().map { "${owner.replace('/', '.')}.${it.substringBefore('(')} (${it.substringAfter('(')}" }
+    }
+    return MissingHooks(classes, methods)
+}
+
+/** `name+descriptor` of the public static methods of a class file. */
+private fun staticMethods(bytes: ByteArray): Set<String> {
+    val methods = HashSet<String>()
+    val reader = ClassReader(bytes)
+    reader.accept(
+        object : org.objectweb.asm.ClassVisitor(Opcodes.ASM9) {
+            override fun visitMethod(
+                access: Int, name: String, descriptor: String, signature: String?, exceptions: Array<out String>?,
+            ): org.objectweb.asm.MethodVisitor? {
+                if (access and Opcodes.ACC_STATIC != 0 && access and Opcodes.ACC_PUBLIC != 0) methods += name + descriptor
+                return null
+            }
+        },
+        ClassReader.SKIP_CODE or ClassReader.SKIP_DEBUG or ClassReader.SKIP_FRAMES,
+    )
+    return methods
 }
