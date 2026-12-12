@@ -1,5 +1,5 @@
-// Stand-in for :core, an Android library like the real one. The plugin only needs the class to exist
-// on the app classpath; D8 does not link-check call targets, so the hook methods are not declared.
+// Stand-in for :core, an Android library like the real one. CheckLaunchHooksTask requires every hook
+// class and method of the plugin's table, so the stubs declare one empty method per row.
 plugins {
     id("com.android.library")
 }

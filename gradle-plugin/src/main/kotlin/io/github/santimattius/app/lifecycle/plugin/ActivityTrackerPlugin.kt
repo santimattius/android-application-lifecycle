@@ -78,6 +78,7 @@ class ActivityTrackerPlugin : Plugin<Project> {
                 }.files,
             )
             task.projectPath.set(project.path)
+            task.hookTableFingerprint.set(HookTable.default().fingerprint)
             task.marker.set(project.layout.buildDirectory.file("intermediates/activityTracker/${variant.name}/hooks-checked"))
         }
         val gated = setOf(
