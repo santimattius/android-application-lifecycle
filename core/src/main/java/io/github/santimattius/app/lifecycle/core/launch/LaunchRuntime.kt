@@ -80,4 +80,27 @@ internal object LaunchRuntime {
 
     /** An `IntentSender` is opaque: the fill in intent is all there is to describe the launch. */
     fun senderSnapshots(fillInIntent: Intent?): List<IntentSnapshot> = snapshots(fillInIntent)
+
+    /**
+     * Gate of the `PendingIntent.send` hooks: reports through [reporter] only when [sdkInt] is 31 or
+     * more and [isActivity] holds; otherwise performs [call] directly (no tracking, nothing allocated).
+     * `isActivity` is not evaluated below API 31. [sdkInt] is a parameter so tests can drive it.
+     */
+    internal inline fun <T> trackIfActivityPendingIntent(
+        reporter: LaunchReporter,
+        sdkInt: Int,
+        isActivity: () -> Boolean,
+        callerClass: String,
+        callerMethod: String,
+        crossinline callerId: () -> Long?,
+        crossinline snapshots: () -> List<IntentSnapshot>,
+        crossinline call: () -> T,
+    ): T = if (sdkInt >= PENDING_INTENT_ACTIVITY_API && isActivity()) {
+        reporter.track(callerClass, callerMethod, { callerId() }, { snapshots() }) { call() }
+    } else {
+        call()
+    }
+
+    /** `PendingIntent.isActivity` exists since API 31 (S). */
+    const val PENDING_INTENT_ACTIVITY_API = 31
 }

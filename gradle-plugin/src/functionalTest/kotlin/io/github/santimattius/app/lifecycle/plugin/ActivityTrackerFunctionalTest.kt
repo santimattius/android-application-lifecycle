@@ -148,4 +148,16 @@ class ActivityTrackerFunctionalTest {
             "FrameworkFragmentLaunchHooks" to "startIntentSenderForResult",
         )
     }
+
+    /** `PendingIntent.send` call sites are rewritten in a real build. Relies on t1. */
+    @Test
+    fun t6_pendingIntentSendCallsAreRewritten() {
+        val result = project.build("assembleDebug")
+        assertTrue(result.output, result.outcome(DEBUG_TASK) in setOf(TaskOutcome.SUCCESS, TaskOutcome.UP_TO_DATE, TaskOutcome.FROM_CACHE))
+
+        hookCalls("PendingIntentLaunchers", "PendingIntentLaunchHooks" to "send")
+        val sends = callsIn(transformed("debug", "PendingIntentLaunchers", "com.fixture.app"))
+            .count { it.opcode == org.objectweb.asm.Opcodes.INVOKESTATIC && it.owner.endsWith("/PendingIntentLaunchHooks") && it.name == "send" }
+        assertEquals(3, sends)
+    }
 }

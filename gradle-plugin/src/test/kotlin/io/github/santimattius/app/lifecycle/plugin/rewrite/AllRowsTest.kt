@@ -30,6 +30,7 @@ class AllRowsTest {
         "android/content/Context" -> "android/app/Activity"
         "android/app/Activity" -> "fixtures/ActivityCaller"
         "android/app/Fragment" -> "fixtures/FrameworkFragmentCaller"
+        "android/app/PendingIntent" -> "android/app/PendingIntent" // final: no subtype exists
         else -> "fixtures/FragmentCaller"
     }
 
@@ -65,6 +66,7 @@ class AllRowsTest {
         "Landroid/content/IntentSender;" -> IntentSender()
         "Landroid/app/Activity;" -> Activity()
         "Landroid/app/Fragment;" -> android.app.Fragment()
+        "Landroid/content/Context;" -> Context()
         else -> null
     }
 
@@ -73,6 +75,7 @@ class AllRowsTest {
         "android/app/Activity" -> Activity()
         "androidx/fragment/app/Fragment" -> Fragment()
         "android/app/Fragment" -> android.app.Fragment()
+        "android/app/PendingIntent" -> android.app.PendingIntent()
         "fixtures/FrameworkFragmentCaller" -> fixtures.FrameworkFragmentCaller()
         "fixtures/ActivityCaller" -> fixtures.ActivityCaller()
         else -> fixtures.FragmentCaller()
@@ -107,6 +110,6 @@ class AllRowsTest {
                 assertEquals(key, before.getValue(key) + 2, after.getValue(key))
             }
         }
-        assertTrue(table.rules.size == 30)
+        assertTrue(table.rules.size == 38)
     }
 }

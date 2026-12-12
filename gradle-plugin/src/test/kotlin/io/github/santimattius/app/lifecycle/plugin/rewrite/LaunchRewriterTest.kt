@@ -185,6 +185,32 @@ class LaunchRewriterTest {
     }
 
     @Test
+    fun pendingIntentSendCallSitesUseThePendingIntentHooksAndKeepCanceledExceptionPropagating() {
+        val e = env("fixtures.PendingIntentCaller")
+        val target = e.create("fixtures.PendingIntentCaller")
+        e.call(target, "viaFillIn", android.app.PendingIntent(), android.content.Context(), intent())
+        e.call(target, "viaNoArgs", android.app.PendingIntent())
+        assertEquals(
+            listOf(
+                "hook:send/6@fixtures.PendingIntentCaller#viaFillIn", "orig:send/3",
+                "hook:send/3@fixtures.PendingIntentCaller#viaNoArgs", "orig:send/0",
+            ),
+            events,
+        )
+        Recorder.events.clear()
+        try {
+            e.call(target, "viaFillIn", android.app.PendingIntent(), android.content.Context(), intent(fail = true))
+            fail("expected the original failure to propagate")
+        } catch (expected: IllegalStateException) {
+            assertEquals("boom", expected.message)
+        }
+        assertEquals(
+            listOf("hook:send/6@fixtures.PendingIntentCaller#viaFillIn", "orig:send/3"),
+            events,
+        )
+    }
+
+    @Test
     fun activitySubclassUsesTheFromChildAndFromFragmentHooks() {
         val e = env("fixtures.ActivityCaller")
         val target = e.create("fixtures.ActivityCaller")
@@ -275,7 +301,7 @@ class LaunchRewriterTest {
     fun rewrittenFixturesPassStaticVerification() {
         val names = listOf(
             "fixtures.ActivityCaller", "fixtures.ContextCaller", "fixtures.FragmentCaller", "fixtures.FrameworkFragmentCaller",
-            "fixtures.OverridingActivity", "fixtures.Unrelated", "fixtures.StaticCaller",
+            "fixtures.PendingIntentCaller", "fixtures.OverridingActivity", "fixtures.Unrelated", "fixtures.StaticCaller",
         )
         val e = env(*names.toTypedArray())
         for (name in names) assertEquals(name, "", staticVerify(e.bytes.getValue(name), e.loader))
