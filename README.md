@@ -202,7 +202,7 @@ The results go to logcat (tag `MainThreadCost`) and to `main-thread-cost-trace-<
 
 ## Limitations
 
-- Launch detection is best effort. Calls that the plugin does not rewrite are not seen: method references to `startActivity`, reflection, `PendingIntent.send` and launches from outside the app. Fragment and legacy overloads are not hooked.
+- Launch detection is best effort. Calls that the plugin does not rewrite are not seen: method references to `startActivity`, reflection, `PendingIntent.send` and launches from outside the app. androidx `Fragment` launches are rewritten, but the legacy `Activity` methods (`startActivityFromChild`, `startIntentSenderFromChild`, `startActivityFromFragment`) and framework `android.app.Fragment` are not hooked yet.
 - On API 25–27 and API 35 emulators, tapping a notification that directly opens an activity after the app has moved to the background emitted `FirstFrameDrawn` for the destination but no `TransitionCompleted`.
 - Caller class and method names in `ActivityLaunchRequested` are baked at build time, before R8. They keep the pre-obfuscation names (retracing with `mapping.txt` is not needed for them, but they may not match names in later stack traces). `ActivityRef.className` is the runtime class name, so it is obfuscated for classes R8 renames; activities declared in the manifest keep their names.
 - A launch made from a background thread is reported before it is performed (`callDurationNanos` is -1) and the origin of its transition is `INFERRED` from the lifecycle, not `INSTRUMENTED`.
