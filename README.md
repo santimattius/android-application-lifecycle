@@ -93,6 +93,8 @@ class MainApplication : Application(), ActivityTrackerConfiguration.Provider {
 
 Listeners run on a background executor (`setEventExecutor` to change it), never on the main thread. More listeners can be added later with `ActivityTracker.addEventListener(listener)`, which returns an `AutoCloseable`.
 
+To see the events in the repository's `app` demo, run `adb logcat -s MainApplication:D` and navigate between screens. The demo does not install `ActivityBlocker` or a StrictMode thread policy at startup.
+
 ## Configuration
 
 ### Initialization
